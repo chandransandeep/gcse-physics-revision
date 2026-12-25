@@ -28,3 +28,10 @@ function sectionHead(icon,title,sub){return '<div class="sectionhead"><div class
 function revisionDate(d=new Date()){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function revisionReady(id){return confidence[id]==='green'&&!!mastered[id]}
 function recordRevisionEvent(id,type,wasReady){let events=getStore('ocr-physics-activity-v1',[]);if(!Array.isArray(events))events=[];events.push({id,type,date:revisionDate(),becameReady:!wasReady&&revisionReady(id)});if(events.length>2000)events=events.slice(-2000);setStore('ocr-physics-activity-v1',events)}
+
+// Refresh other open revision tabs after an explicit reset, to prevent stale
+// in-memory marks from being written back. The resetting tab updates itself.
+function readResetMarker(){try{return localStorage.getItem('ocr-physics-reset-v1')}catch{return null}}
+const resetMarker=readResetMarker();
+window.addEventListener('storage',e=>{if(e.key==='ocr-physics-reset-v1')location.reload()});
+window.addEventListener('pageshow',e=>{if(e.persisted&&readResetMarker()!==resetMarker)location.reload()});

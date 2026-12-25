@@ -13,7 +13,12 @@ function pct(num,total){return total?Math.round(100*num/total):0}
 function topicActions(t){return '<div class="item-actions"><a href="topic.html?m='+t.module+'#'+t.id+'">Learn</a><a href="topic.html?m='+t.module+'&view=sheet#'+t.id+'">Sheet</a><a href="topic.html?m='+t.module+'&topic='+t.id+'#quiz">Flashcards</a><a href="exam.html?m='+t.module+'&topic='+t.id+'">Exam practice</a></div>'}
 function topicMeta(t){return '<div class="item-meta"><span class="rag-badge '+(t.rating||'')+'">'+esc(confName(t.rating))+'</span><span class="card-pill">'+(t.covered?'Studied':'Not studied')+'</span><span class="card-pill">'+t.known+'/'+t.total+' remembered · '+t.due+' due</span><span class="card-pill">'+t.exam.attempted+'/'+t.exam.total+' questions · '+(t.exam.attemptedMax?pct(t.exam.score,t.exam.attemptedMax)+'% of attempted marks':'No scores')+'</span>'+(P.ready(t)?'<span class="ready-pill">Exam-ready</span>':'')+'</div>'}
 function planItem(t){return '<div class="plan-topic"><div class="item-meta">'+esc(t.module+' · '+t.moduleName)+'</div><strong>'+esc(t.title)+'</strong>'+topicMeta(t)+topicActions(t)+'</div>'}
-function trackItem(t){return '<div class="track-topic"><strong>'+esc(t.title)+'</strong>'+topicMeta(t)+topicActions(t)+'</div>'}
+function trackItem(t){
+ const cs=cardsForTopic(t).filter(c=>S.cardRecord(c.id)),qs=(window.PHYSICS_EXAM?.[t.id]||[]).filter(q=>S.examRecord(q.id));
+ const recorded=t.covered||t.visited||cs.length||qs.length||t.rating;
+ const controls=recorded?'<details class="reset-item"><summary>Manage this subtopic</summary><button class="reset-small" type="button" data-reset-topic="'+esc(t.id)+'">Reset entire subtopic</button>'+ (t.rating?'<button class="reset-small" type="button" data-reset-rating="'+esc(t.id)+'">Clear confidence</button>':'')+(S.explicitStudied(t.id)?'<button class="reset-small" type="button" data-reset-studied="'+esc(t.id)+'">Clear studied mark</button>':'')+(cs.length?'<h4>Saved flashcards</h4>'+cs.map(c=>'<div class="reset-item-row"><span>'+esc(c.question)+'</span><button class="reset-small" type="button" data-reset-card="'+esc(c.id)+'">Clear card</button></div>').join(''):'')+(qs.length?'<h4>Saved exam-question marks</h4>'+qs.map(q=>'<div class="reset-item-row"><span>'+esc(q.question)+' <small>'+S.examRecord(q.id).score+'/'+q.marks+' marks</small></span><button class="reset-small" type="button" data-reset-question="'+esc(q.id)+'">Clear score</button></div>').join(''):'')+'</details>':'';
+ return '<div class="track-topic" data-topic-id="'+esc(t.id)+'"><strong>'+esc(t.title)+'</strong>'+topicMeta(t)+topicActions(t)+controls+'</div>'
+}
 function statCard(value,label,cls=''){return '<div class="progress-stat '+cls+'"><strong>'+esc(value)+'</strong><span>'+esc(label)+'</span></div>'}
 function renderOverview(items){const s=P.stats(items);$('heroCount').textContent=s.ready+'/'+s.total;$('heroProgress').style.width=s.percent+'%';$('courseNote').textContent=courseNames[course]+' · '+s.total+' checklist subtopics';
 const a=S.summary(items);$('stats').innerHTML=statCard(a.studied+'/'+a.topics,'Studied · '+pct(a.studied,a.topics)+'%')+statCard(a.known+'/'+a.cards,'Flashcards remembered')+statCard(a.attempted+'/'+a.questions,'Exam questions attempted')+statCard(a.attemptedMarks?pct(a.score,a.attemptedMarks)+'%':'—','Latest attempted practice marks')+statCard(a.examReady+'/'+a.topics,'Exam-ready benchmark','primary')+statCard(a.topics-a.examReady,'Topics below benchmark','left');
@@ -49,7 +54,7 @@ if(plan.sessions.length>1){html+='<h3>Remaining daily plan</h3><p class="sub">Th
 root.innerHTML=html+'<p class="field-note">Allow extra time for scheduled recall reviews. Estimates are adjustable and include learning and practice.</p>';
 }
 function moduleStats(t){let s=P.stats(t),deck=cardsForTopics(t),count=deck.filter(c=>mastered[c.id]).length;return s.ready+'/'+s.total+' exam-ready · '+s.left+' left · '+count+'/'+deck.length+' cards historically mastered'}
-function renderDetails(items){let root=$('moduleBreakdown'),html='';for(let m of modules){let all=items.filter(t=>t.module===m.id),s=P.stats(all);if(!all.length)continue;let ts=all.filter(t=>detailMode==='all'||(detailMode==='ready'?P.ready(t):!P.ready(t)));if(!ts.length)continue;html+='<details class="module-track"><summary><div class="row-head"><span>'+esc(m.id+' · '+m.name)+'</span><small>'+s.percent+'%</small></div><p>'+esc(moduleStats(all))+'</p><div class="rail"><i style="width:'+s.percent+'%"></i></div></summary><div class="topic-track-list">'+ts.map(trackItem).join('')+'</div></details>'}
+function renderDetails(items){let root=$('moduleBreakdown'),html='';for(let m of modules){let all=items.filter(t=>t.module===m.id),s=P.stats(all);if(!all.length)continue;let ts=all.filter(t=>detailMode==='all'||(detailMode==='ready'?P.ready(t):!P.ready(t)));if(!ts.length)continue;html+='<details class="module-track" data-module="'+esc(m.id)+'"><summary><div class="row-head"><span>'+esc(m.id+' · '+m.name)+'</span><small>'+s.percent+'%</small></div><p>'+esc(moduleStats(all))+'</p><div class="rail"><i style="width:'+s.percent+'%"></i></div></summary><div class="topic-track-list">'+ts.map(trackItem).join('')+'</div></details>'}
 root.innerHTML=html||'<p class="sub">No topics match this filter.</p>';
 }
 function renderActivity(items){let ids=new Set(items.map(t=>t.id)),logs=getStore(activityKey,[]);if(!Array.isArray(logs))logs=[];let today=P.day(P.localDate()),active=logs.filter(v=>ids.has(v?.id)&&P.day(v?.date)!==null),dates=Array.from({length:7},(_,i)=>P.iso(today-6+i));
@@ -68,3 +73,23 @@ window.addEventListener('storage',e=>{if([planKey,activityKey,'ocr-physics-confi
 
 $('exportProgress').onclick=()=>{const b=new Blob([JSON.stringify(S.backup(),null,2)],{type:'application/json'}),url=URL.createObjectURL(b),a=document.createElement('a');a.href=url;a.download='physics-progress-'+revisionDate()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);$('backupMessage').textContent='Backup created. Keep it somewhere safe.'};
 $('importProgress').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>2000000)throw Error('Backup exceeds 2 MB.');const b=JSON.parse(await file.text());if(!confirm('Merge this backup with your current progress? Existing confidence ratings are kept.'))return;S.mergeBackup(b);location.reload()}catch(err){$('backupMessage').textContent='Could not merge backup: '+err.message}finally{e.target.value=''}};
+
+// Keep the selected module open while correcting individual items.
+$('moduleBreakdown').addEventListener('click',e=>{
+ const b=e.target.closest('[data-reset-topic],[data-reset-card],[data-reset-question],[data-reset-rating],[data-reset-studied]');if(!b)return;
+ const topic=b.dataset.resetTopic,card=b.dataset.resetCard,q=b.dataset.resetQuestion,rating=b.dataset.resetRating,studied=b.dataset.resetStudied;
+ const module=b.closest('.module-track')?.dataset.module;
+ const description=topic?'all saved progress for this subtopic (confidence, studied mark, flashcards and exam-question scores)':card?'this flashcard’s saved mastery and recall history':rating?'this subtopic’s confidence rating':studied?'this subtopic’s explicit studied mark (it may still show as studied if you have rated it or mastered a flashcard)':'all saved scores for this exam question';
+ if(!confirm('Clear '+description+'? Other subtopics and past-paper results will be kept.'))return;
+ try{if(topic)S.resetTopic(topic);else if(card)S.resetCard(card);else if(rating)S.resetConfidence(rating);else if(studied)S.resetStudied(studied);else S.resetExam(q);renderAll();const group=[...$('moduleBreakdown').querySelectorAll('.module-track')].find(x=>x.dataset.module===module);if(group)group.open=true;$('resetMessage').textContent='Selected item cleared.'}catch(err){alert('Could not reset: '+err.message)}
+});
+$('reset-progress').addEventListener('click',e=>{
+ const b=e.target.closest('[data-reset-scope]');if(!b)return;const scope=b.dataset.resetScope;
+ const desc={past:'all past-paper results and unfinished paper sessions',exam:'all topic exam-question scores',all:'ALL revision progress, including past papers, flashcards, topic marks and activity'}[scope];
+ if(!confirm('Reset '+desc+' on this browser? Your course and study plan will be kept. This cannot be undone without a backup of completed results.'))return;
+ try{S.resetProgress(scope);renderAll();$('resetMessage').textContent='Reset complete. Your study plan and course settings were kept.'}catch(err){$('resetMessage').textContent='Could not reset: '+err.message}
+});
+
+// Lesson links go straight to the selected subtopic's saved progress.
+const requestedTopic=new URLSearchParams(location.search).get('topic');
+if(requestedTopic){const row=[...$('moduleBreakdown').querySelectorAll('[data-topic-id]')].find(x=>x.dataset.topicId===requestedTopic);if(row){row.closest('.module-track').open=true;const manage=row.querySelector('.reset-item');if(manage)manage.open=true;requestAnimationFrame(()=>row.scrollIntoView({block:'start'}))}}

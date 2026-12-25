@@ -38,6 +38,51 @@
   function rank(x){const {t,s}=x;return (confidence[t.id]==='red'?0:confidence[t.id]==='amber'?100:!s.covered?200:!s.examReady?300:500)-Math.min(60,s.due*10)-(s.exam.attemptedMax?Math.round((1-s.exam.score/s.exam.attemptedMax)*30):0)}
   return rank(a)-rank(b);
  })}
+ // Targeted resets never remove study-plan or course settings.
+ const resetKey='ocr-physics-reset-v1', milestoneKey='ocr-physics-milestones-v2', activityKey='ocr-physics-activity-v1';
+ function write(k,v){localStorage.setItem(k,JSON.stringify(v))}
+ function resetNotice(){localStorage.setItem(resetKey,String(Date.now())+'-'+Math.random())}
+ function clearMilestone(id){const m=obj(getStore(milestoneKey,{}));delete m[id];write(milestoneKey,m)}
+ function clearEvents(id,types=null){const a=getStore(activityKey,[]);write(activityKey,Array.isArray(a)?a.filter(e=>e.id!==id||(types&&!types.includes(e.type))):[])}
+ function resetTopic(id){
+  const t=modules.flatMap(m=>m.topics).find(t=>t.id===id);if(!t)return false;refresh();
+  const c=obj(getStore('ocr-physics-confidence-v1',{})),m=obj(getStore('ocr-physics-mastered-v1',{}));
+  delete c[id];for(const card of cardsForTopic(t)){delete m[card.id];delete recall[card.id]}
+  for(const q of (window.PHYSICS_EXAM?.[id]||[]))delete exams[q.id];delete visits[id];
+  write('ocr-physics-confidence-v1',c);write('ocr-physics-mastered-v1',m);write(K.visits,visits);write(K.recall,recall);write(K.exams,exams);
+  const last=obj(getStore('ocr-physics-last-topic-v1',{}));for(const key of Object.keys(last)){if(last[key]===id)delete last[key]}write('ocr-physics-last-topic-v1',last);
+  if(resume()?.topicId===id)localStorage.removeItem(K.last);
+  clearMilestone(id);clearEvents(id);confidence=c;mastered=m;resetNotice();return true;
+ }
+ function resetConfidence(id){
+  if(!validTopics.has(id))return false;const c=obj(getStore('ocr-physics-confidence-v1',{}));delete c[id];write('ocr-physics-confidence-v1',c);confidence=c;clearMilestone(id);clearEvents(id,['confidence','exam-ready']);resetNotice();return true;
+ }
+ function resetStudied(id){
+  if(!validTopics.has(id))return false;refresh();if(visits[id])delete visits[id].studied;write(K.visits,visits);clearMilestone(id);clearEvents(id,['studied','exam-ready']);resetNotice();return true;
+ }
+ function explicitStudied(id){refresh();return !!visits[id]?.studied}
+ function resetCard(id){
+  const card=allCards.find(c=>c.id===id);if(!card)return false;refresh();const m=obj(getStore('ocr-physics-mastered-v1',{}));delete m[id];delete recall[id];
+  write('ocr-physics-mastered-v1',m);write(K.recall,recall);mastered=m;clearMilestone(card.topicId||card.id);clearEvents(card.topicId||card.id,['exam-ready']);resetNotice();return true;
+ }
+ function resetExam(id){
+  const q=examIds.get(id);if(!q)return false;refresh();delete exams[id];write(K.exams,exams);clearMilestone(q.topicId);clearEvents(q.topicId,['exam-ready']);resetNotice();return true;
+ }
+ function cardRecord(id){refresh();return !!mastered[id]||!!recall[id]}
+ function resetProgress(scope){
+  if(!['past','exam','all'].includes(scope))throw Error('Choose what to reset.');
+  if(scope==='past'||scope==='all'){localStorage.removeItem('ocr-physics-past-attempts-v1');localStorage.removeItem('ocr-physics-past-drafts-v1')}
+  if(scope==='exam'||scope==='all'){
+   localStorage.removeItem(K.exams);localStorage.removeItem(milestoneKey);
+   if(scope==='exam'){const a=getStore(activityKey,[]);write(activityKey,Array.isArray(a)?a.filter(e=>!['exam','exam-ready'].includes(e.type)):[])}
+  }
+  if(scope==='all'){
+   for(const k of [K.visits,K.recall,K.last,'ocr-physics-confidence-v1','ocr-physics-mastered-v1','ocr-physics-last-topic-v1',activityKey,'ocr-waves-mastered-v1'])localStorage.removeItem(k);
+   // Suppress legacy Waves migration after the deliberate reset.
+   write('ocr-physics-wave-import-v1',true);confidence={};mastered={};
+  }
+  refresh();resetNotice();
+ }
  function backup(){refresh();return {format:'ocr-physics-progress',version:2,created:now(),course:getStore('ocr-physics-course','all'),confidence:obj(getStore('ocr-physics-confidence-v1',{})),mastered:obj(getStore('ocr-physics-mastered-v1',{})),visits,recall,exams,activity:getStore('ocr-physics-activity-v1',[]),plan:getStore('ocr-physics-plan-v1',null),last:getStore('ocr-physics-last-topic-v1',{}),resume:resume(),pastPapers:window.PastPaperStore?.backup()}}
  function mergeBackup(b){if(!b||b.format!=='ocr-physics-progress'||b.version!==2)throw Error('Not a supported Physics revision backup.');refresh();
  const knownConf=obj(getStore('ocr-physics-confidence-v1',{})),knownMaster=obj(getStore('ocr-physics-mastered-v1',{}));
@@ -52,5 +97,5 @@
  if(!getStore(K.last,null)&&validTopics.has(b.resume?.topicId))setStore(K.last,{topicId:b.resume.topicId,mode:['learn','sheet','quiz','exam'].includes(b.resume.mode)?b.resume.mode:'learn',date:String(b.resume.date||now())});
  window.PastPaperStore?.mergeBackup(b.pastPapers);confidence=knownConf;mastered=knownMaster;return imported;
  }
- window.StudyEngine={refresh,visit,studied,markStudied,known,due,isNew,queueCards,storeReview,resetRecall,milestone,recordExam,examStats,topicStats,summary,examRecord,resume,recommend,backup,mergeBackup};
+ window.StudyEngine={refresh,visit,studied,markStudied,known,due,isNew,queueCards,storeReview,resetRecall,milestone,recordExam,examStats,topicStats,summary,examRecord,resume,recommend,backup,mergeBackup,resetTopic,resetConfidence,resetStudied,explicitStudied,resetCard,resetExam,cardRecord,resetProgress};
 })();
