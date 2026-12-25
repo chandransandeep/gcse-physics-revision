@@ -1,0 +1,44 @@
+/* Concept-specific models, consistent comparison scales and corrected numerical examples. */
+(function(){
+ const A=window.PHYSICS_ACTIVITIES, n=x=>Number(x.toFixed(2)).toLocaleString('en-GB');
+ const wrap=(id,fn)=>{const old=A[id].run;A[id].run=v=>fn(old(v),v)};
+ const visual=(id,fn)=>wrap(id,(r,v)=>({...r,visual:fn(v,r)}));
+ const opt=(id,i,v)=>A[id].options[i].visual=v;
+ const chartBounds={'p2-01':[0,20,0,200],'p2-03':[0,20,0,30],'p2-04':[0,10,0,300],'p2-05':[0,20,0,100],'p3-05':[0,24,0,24],'p8-01':[0,20,0,30]};
+ for(const [id,bounds] of Object.entries(chartBounds))wrap(id,r=>({...r,visual:{...r.visual,bounds}}));
+ visual('p1-01',v=>({type:'atom',p:v.p,ne:v.n,e:v.p,model:'bohr'}));
+ visual('p6-01',(v,r)=>({...r.visual,model:'bohr'}));
+ visual('p1-05',v=>({type:'heatSample',mass:v.m,capacity:v.c,rise:v.dt,energy:v.m*v.c*v.dt}));
+ visual('p1-06',v=>({type:'phaseChange',fraction:Math.min(1,v.e/(334*v.m)),energy:v.e}));
+ for(const [i,height,pressure] of [[0,0,101],[1,3,70],[2,8,36]])opt('p1-09',i,{type:'atmosphere',height,pressure});
+ visual('p1-10',v=>({type:'liquidPressure',depth:v.h,density:v.r,pressure:v.h*v.r*9.8/1000}));
+ visual('p2-06',v=>({type:'kinetic',a:v.a,d:v.d,m:v.m,speed:Math.sqrt(2*v.a*v.d),energy:v.m*v.a*v.d}));
+ opt('p2-09',0,{type:'motion',a:0,v:0,m:2,f:0});
+ opt('p2-09',1,{type:'motion',a:0,v:5,m:2,f:0});
+ opt('p2-09',2,{type:'motion',a:2,v:2,m:2,f:4});
+ for(const id of ['p2-12','p8-04'])visual(id,v=>({type:'collision',time:v.t,momentum:v.p,force:v.p/v.t}));
+ for(const id of ['p2-13','p7-02'])visual(id,v=>({type:'work',force:v.f,distance:v.d,time:v.t||5,energy:v.f*v.d}));
+ visual('p2-16',v=>({type:'lift',mass:v.m,height:v.h,energy:v.m*9.8*v.h,mode:'lift'}));
+ visual('p2-18',v=>({type:'pulley',weight:v.w,sections:v.s,effort:v.w/v.s}));
+ for(const [i,label,res] of [[0,'Bright light','lower'],[1,'Dim light','higher'],[2,'Warm','lower'],[3,'Cool','higher']])opt('p3-07',i,{type:'sensor',mode:i<2?'ldr':'thermistor',condition:label,resistance:res,high:i===0||i===2});
+ visual('p3-09',v=>({type:'divider',sensor:v.r,output:6*v.r/(10+v.r)}));
+ visual('p3-10',v=>({type:'powerCircuit',voltage:v.v,current:v.i,time:60,power:v.v*v.i}));
+ visual('p4-06',v=>({type:'generator',frequency:v.f}));
+ visual('p6-04',v=>({type:'decay',fraction:2**(-v.t/v.h),time:v.t,halfLife:v.h}));
+ visual('p7-03',v=>({type:'lift',mass:v.m,height:v.h,energy:v.m*9.8*v.h,mode:'drop'}));
+ visual('p7-05',v=>({type:'energyUsage',power:v.p,time:v.t,energy:v.p*v.t,cost:v.p*v.t*v.c/100}));
+ visual('p7-06',v=>({type:'powerCircuit',voltage:v.v,current:v.i,time:v.t,power:v.v*v.i}));
+ opt('p7-07',3,{type:'phaseChange',fraction:.5,energy:null});
+ visual('p7-08',v=>({type:'insulation',thickness:v.th,difference:v.dt,loss:v.dt*10/v.th}));
+ visual('p8-02',v=>({type:'stop',speed:v.v,reaction:v.t,deceleration:0,think:v.v*v.t,brake:0}));
+ visual('p8-03',v=>({type:'stop',speed:v.v,reaction:v.t,deceleration:v.a,think:v.v*v.t,brake:v.v*v.v/(2*v.a)}));
+ const grid=A['p8-07'];
+ grid.prompt='Send 10 kW at a selected sending-end voltage along a cable of total resistance 2 Ω. Compare useful received power and cable heating.';
+ grid.inputs[0]={key:'v',label:'Sending-end voltage',min:400,max:2000,step:100,value:1000,unit:'V'};
+ grid.run=({v})=>{const i=10000/v,loss=i*i*2;return {headline:n(i)+' A · '+n(loss)+' W cable loss',explanation:'Power sent 10,000 W; received '+n(10000-loss)+' W. I = P/V and P_loss = I²R.',visual:{type:'gridTransmission',voltage:v,current:i,loss,received:10000-loss}}};
+ visual('p8-12',v=>({type:'thermalRadiation',temperature:v.t,relative:(v.t/300)**4}));
+ visual('p9-05',v=>({type:'heatPractical',energy:v.e,mass:v.m,rise:v.t,capacity:v.e/(v.m*v.t)}));
+ // The same static result cannot represent every moving-vehicle speed.
+ A['p2-10'].tip='Both carts use the same time and distance scale: greater resultant force or lower mass produces greater acceleration.';
+ A['p6-04'].tip='The numeric result is the expected activity. The labelled sample shows a reproducible random set of 100 nuclei, so the measured fraction varies around the expectation.';
+})();

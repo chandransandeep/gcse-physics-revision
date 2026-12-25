@@ -7,12 +7,12 @@
   const iso=n=>new Date(n*DAY).toISOString().slice(0,10);
   const weekday=n=>new Date(n*DAY).getUTCDay();
   const dateLabel=(date,full=false)=>{const n=day(date);return n===null?'Not set':new Intl.DateTimeFormat('en-GB',{weekday:'short',day:'numeric',month:'short',...(full?{year:'numeric'}:{}),timeZone:'UTC'}).format(n*DAY)};
-  const ready=t=>t.rating==='green'&&!!t.mastered;
-  const started=t=>!!t.rating||!!t.mastered||Number(t.practiceMastered)>0;
+  const ready=t=>typeof t.examReady==='boolean'?t.examReady:t.rating==='green'&&!!t.mastered;
+  const started=t=>!!t.covered||!!t.visited||!!t.rating||!!t.mastered||Number(t.practiceMastered)>0;
   function stats(items){let s={total:items.length,ready:0,started:0,mastered:0,red:0,amber:0,green:0,unrated:0};for(const t of items){s[t.rating&&['red','amber','green'].includes(t.rating)?t.rating:'unrated']++;if(ready(t))s.ready++;if(started(t))s.started++;if(t.mastered)s.mastered++}s.left=s.total-s.ready;s.notStarted=s.total-s.started;s.percent=s.total?Math.round(100*s.ready/s.total):0;return s}
   function priority(t){return ({red:0,amber:1,green:3})[t.rating]??2}
   function build(items,settings,today=localDate()){
-    let remaining=items.filter(t=>!ready(t)).sort((a,b)=>priority(a)-priority(b)||(Number(a.mastered)-Number(b.mastered))||a.order-b.order);
+    let remaining=items.filter(t=>!ready(t)).sort((a,b)=>priority(a)-priority(b)||(Number(a.mastered)-Number(b.mastered))||(Number(b.due||0)-Number(a.due||0))||a.order-b.order);
     const result={remaining,remainingCount:remaining.length,valid:false,sessions:[],examDays:null,studyDays:0,requiredPerDay:0,requiredMinutes:0,capacity:0,overCapacity:false,todayScheduled:false,todayCompleted:0,todayTarget:0,todayRemaining:0};
     let start=day(today),exam=day(settings.exam),finish=day(settings.target);
     if(exam===null||finish===null)return {...result,message:'Set an exam date and target finish date to generate your plan.'};
