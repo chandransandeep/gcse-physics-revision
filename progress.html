@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#10273f"><meta name="description" content="Track GCSE OCR Physics revision progress and build a personal study plan to your exam date."><title>Progress &amp; revision plan | GCSE OCR Physics</title><link rel="stylesheet" href="study.css"><link rel="stylesheet" href="progress.css"></head>
+<body>
+<header class="hero"><div class="hero-inner"><a class="herolink" href="index.html">All revision topics</a><div class="eyebrow">OCR GCSE Physics · Personal planner</div><h1 class="hub-title">Revision progress.</h1><p>See what you've covered, what needs work and how much to revise before your exam.</p><div class="hero-summary"><div><strong id="heroCount">0/96</strong><span>Revision-ready topics</span></div><div style="width:42%"><div class="rail"><i id="heroProgress" style="width:0%"></i></div></div></div></div></header>
+<nav class="nav" aria-label="Planner sections"><div class="nav-inner"><a href="index.html">All topics</a><a href="#overview">Overview</a><a href="#plan">Study plan</a><a href="#details">By topic</a><a href="#activity">Activity</a></div></nav>
+<div class="course-wrap"><div class="course-heading">Course checklist</div><div class="course-selector" id="courseSelector"></div><p class="course-note" id="courseNote"></p></div>
+<div class="topic-layout progress-layout">
+<section id="overview" class="card wide">
+<div class="sectionhead"><div class="symbol" aria-hidden="true">✓</div><div><h2>Your progress</h2><div class="sub">Based on the ratings and flashcards you already use</div></div></div>
+<div class="progress-stats" id="stats"></div>
+<div class="readiness-bar" id="readinessBar" role="img" aria-label="Revision progress breakdown"></div>
+<div class="readiness-legend" id="confidenceLegend"></div>
+<p class="field-note">A topic counts as <strong>revision-ready</strong> when it is rated Green and its checklist flashcard is mastered. Your existing ratings and flashcards are included automatically.</p>
+<div id="extraWaves" class="existing-waves"></div>
+</section>
+<section id="plan" class="card wide">
+<div class="sectionhead"><div class="symbol" aria-hidden="true">▣</div><div><h2>Plan your revision</h2><div class="sub">Set your exam date and your target completion date</div></div></div>
+<form id="plannerForm" class="planner-form">
+  <div class="planner-inputs">
+    <div><label for="examDate">Exam date</label><input id="examDate" required type="date"></div>
+    <div><label for="targetDate">Finish revision by</label><input id="targetDate" required type="date"><small>Change it to leave extra recap time.</small></div>
+    <div><label for="dailyMinutes">Available study time per day</label><div class="input-unit"><input id="dailyMinutes" required type="number" min="5" max="600" step="5" inputmode="numeric" value="30"><span>min</span></div></div>
+    <div><label for="topicMinutes">Estimated time per topic</label><div class="input-unit"><input id="topicMinutes" required type="number" min="5" max="180" step="5" inputmode="numeric" value="15"><span>min</span></div></div>
+  </div>
+  <fieldset class="study-day-field"><legend>Study days each week</legend><div id="dayChoices" class="day-choices"></div></fieldset>
+  <button type="submit" class="plan-button">Save &amp; build my plan</button><p id="formMessage" class="sub" aria-live="polite"></p>
+</form>
+<div id="planOutput" class="plan-output" aria-live="polite"></div>
+</section>
+<section id="details" class="card wide">
+<div class="sectionhead"><div class="symbol" aria-hidden="true">▤</div><div><h2>Detailed topic progress</h2><div class="sub">See exactly what is left in each module</div></div></div>
+<div class="switch" id="detailFilter" aria-label="Filter topics"><button data-filter="all" aria-pressed="true">All topics</button><button data-filter="left" aria-pressed="false">Needs work</button><button data-filter="ready" aria-pressed="false">Ready</button></div>
+<div id="moduleBreakdown" class="module-breakdown"></div>
+</section>
+<section id="activity" class="card wide">
+<div class="sectionhead"><div class="symbol" aria-hidden="true">↻</div><div><h2>Revision activity</h2><div class="sub">Recent progress on this device</div></div></div>
+<div id="activityStats"></div>
+<p class="field-note">Activity starts being recorded from the tracker update. Older ratings and mastered flashcards still count toward your current progress, but no dates were recorded for them previously.</p>
+</section>
+<footer class="wide"><p>Planning is an estimate, not a prediction of exam grades. Adjust the time per topic to suit your learning. All settings, ratings and progress stay in this browser; there is no account or cross-device sync.</p><a href="help.html">How to use the revision site</a></footer>
+</div>
+<script src="data.js"></script><script src="common.js?v=2"></script><script src="planner.js"></script><script src="progress.js"></script>
+</body></html>

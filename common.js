@@ -16,3 +16,7 @@ function confName(v){return ({red:'Red',amber:'Amber',green:'Green'})[v]||'Not r
 function confCount(ts){return ts.filter(t=>confidence[t.id]==='green').length}
 function allShown(){return modules.flatMap(m=>listTopics(m))}
 function sectionHead(icon,title,sub){return '<div class="sectionhead"><div class="symbol" aria-hidden="true">'+esc(icon)+'</div><div><h2>'+esc(title)+'</h2><div class="sub">'+esc(sub)+'</div></div></div>'}
+
+function revisionDate(d=new Date()){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function revisionReady(id){return confidence[id]==='green'&&!!mastered[id]}
+function recordRevisionEvent(id,type,wasReady){let events=getStore('ocr-physics-activity-v1',[]);if(!Array.isArray(events))events=[];events.push({id,type,date:revisionDate(),becameReady:!wasReady&&revisionReady(id)});if(events.length>2000)events=events.slice(-2000);setStore('ocr-physics-activity-v1',events)}
