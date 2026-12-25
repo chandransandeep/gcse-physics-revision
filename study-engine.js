@@ -38,7 +38,7 @@
   function rank(x){const {t,s}=x;return (confidence[t.id]==='red'?0:confidence[t.id]==='amber'?100:!s.covered?200:!s.examReady?300:500)-Math.min(60,s.due*10)-(s.exam.attemptedMax?Math.round((1-s.exam.score/s.exam.attemptedMax)*30):0)}
   return rank(a)-rank(b);
  })}
- function backup(){refresh();return {format:'ocr-physics-progress',version:2,created:now(),course:getStore('ocr-physics-course','all'),confidence:obj(getStore('ocr-physics-confidence-v1',{})),mastered:obj(getStore('ocr-physics-mastered-v1',{})),visits,recall,exams,activity:getStore('ocr-physics-activity-v1',[]),plan:getStore('ocr-physics-plan-v1',null),last:getStore('ocr-physics-last-topic-v1',{}),resume:resume()}}
+ function backup(){refresh();return {format:'ocr-physics-progress',version:2,created:now(),course:getStore('ocr-physics-course','all'),confidence:obj(getStore('ocr-physics-confidence-v1',{})),mastered:obj(getStore('ocr-physics-mastered-v1',{})),visits,recall,exams,activity:getStore('ocr-physics-activity-v1',[]),plan:getStore('ocr-physics-plan-v1',null),last:getStore('ocr-physics-last-topic-v1',{}),resume:resume(),pastPapers:window.PastPaperStore?.backup()}}
  function mergeBackup(b){if(!b||b.format!=='ocr-physics-progress'||b.version!==2)throw Error('Not a supported Physics revision backup.');refresh();
  const knownConf=obj(getStore('ocr-physics-confidence-v1',{})),knownMaster=obj(getStore('ocr-physics-mastered-v1',{}));
  let imported=0;for(const [id,value] of Object.entries(obj(b.confidence)))if(validTopics.has(id)&&['red','amber','green'].includes(value)&&!knownConf[id])knownConf[id]=value;
@@ -50,7 +50,7 @@
  setStore('ocr-physics-confidence-v1',knownConf);setStore('ocr-physics-mastered-v1',knownMaster);setStore(K.visits,visits);setStore(K.recall,recall);setStore(K.exams,exams);setStore('ocr-physics-activity-v1',logs.slice(-2000));if(!getStore('ocr-physics-course',null)&&courseNames[b.course])setStore('ocr-physics-course',b.course);
  const bp=b.plan;if(!getStore('ocr-physics-plan-v1',null)&&bp&&dateOk(bp.exam)&&dateOk(bp.target)&&Array.isArray(bp.days)&&Number.isFinite(bp.minutes)&&bp.minutes>=5&&bp.minutes<=600&&Number.isFinite(bp.perTopic)&&bp.perTopic>=5&&bp.perTopic<=180)setStore('ocr-physics-plan-v1',{exam:bp.exam,target:bp.target,days:bp.days.filter(d=>Number.isInteger(d)&&d>=0&&d<=6),minutes:bp.minutes,perTopic:bp.perTopic});
  if(!getStore(K.last,null)&&validTopics.has(b.resume?.topicId))setStore(K.last,{topicId:b.resume.topicId,mode:['learn','sheet','quiz','exam'].includes(b.resume.mode)?b.resume.mode:'learn',date:String(b.resume.date||now())});
- confidence=knownConf;mastered=knownMaster;return imported;
+ window.PastPaperStore?.mergeBackup(b.pastPapers);confidence=knownConf;mastered=knownMaster;return imported;
  }
  window.StudyEngine={refresh,visit,studied,markStudied,known,due,isNew,queueCards,storeReview,resetRecall,milestone,recordExam,examStats,topicStats,summary,examRecord,resume,recommend,backup,mergeBackup};
 })();
