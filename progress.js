@@ -8,22 +8,22 @@ let defaultTarget=settings.target||'';
 const days=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const weekdayOrder=[1,2,3,4,5,6,0];
 function refreshStoredProgress(){let c=getStore('ocr-physics-confidence-v1',{}),m=getStore('ocr-physics-mastered-v1',{});confidence=c&&typeof c==='object'?c:{};mastered=m&&typeof m==='object'?m:{}}
-function currentItems(){return modules.flatMap(m=>listTopics(m).map(t=>({...t,module:m.id,moduleName:m.name,rating:['red','amber','green'].includes(confidence[t.id])?confidence[t.id]:null,mastered:!!mastered[t.id]}))).map((t,order)=>({...t,order}))}
+function currentItems(){return modules.flatMap(m=>listTopics(m).map(t=>({...t,module:m.id,moduleName:m.name,rating:['red','amber','green'].includes(confidence[t.id])?confidence[t.id]:null,mastered:!!mastered[t.id],practiceMastered:practiceCards(t).filter(c=>mastered[c.id]).length}))).map((t,order)=>({...t,order}))}
 function pct(num,total){return total?Math.round(100*num/total):0}
 function topicActions(t){return '<div class="item-actions"><a href="topic.html?m='+encodeURIComponent(t.module)+'#'+encodeURIComponent(t.id)+'">Read &amp; rate</a><a href="topic.html?m='+encodeURIComponent(t.module)+'&amp;card='+encodeURIComponent(t.id)+'#quiz">'+(t.mastered?'Review flashcard':'Practise flashcard')+'</a></div>'}
-function topicMeta(t){return '<div class="item-meta"><span class="rag-badge '+(t.rating||'')+'">'+esc(confName(t.rating))+'</span><span class="card-pill '+(t.mastered?'mastered':'')+'">'+(t.mastered?'Card mastered':'Card not mastered')+'</span>'+(P.ready(t)?'<span class="ready-pill">Ready</span>':'')+'</div>'}
+function topicMeta(t){const cs=cardsForTopic(t),n=cs.filter(c=>mastered[c.id]).length;return '<div class="item-meta"><span class="rag-badge '+(t.rating||'')+'">'+esc(confName(t.rating))+'</span><span class="card-pill '+(t.mastered?'mastered':'')+'">'+(t.mastered?'Core card mastered':'Core card not mastered')+'</span>'+(cs.length>1?'<span class="card-pill">'+n+'/'+cs.length+' total cards mastered</span>':'')+(P.ready(t)?'<span class="ready-pill">Ready</span>':'')+'</div>'}
 function planItem(t){return '<div class="plan-topic"><div class="item-meta">'+esc(t.module+' · '+t.moduleName)+'</div><strong>'+esc(t.title)+'</strong>'+topicMeta(t)+topicActions(t)+'</div>'}
 function trackItem(t){return '<div class="track-topic"><strong>'+esc(t.title)+'</strong>'+topicMeta(t)+topicActions(t)+'</div>'}
 function statCard(value,label,cls=''){return '<div class="progress-stat '+cls+'"><strong>'+esc(value)+'</strong><span>'+esc(label)+'</span></div>'}
 function renderOverview(items){const s=P.stats(items);$('heroCount').textContent=s.ready+'/'+s.total;$('heroProgress').style.width=s.percent+'%';$('courseNote').textContent=courseNames[course]+' · '+s.total+' checklist subtopics';
-$('stats').innerHTML=statCard(s.ready+'/'+s.total,'Revision-ready · '+s.percent+'%','primary')+statCard(s.left,'Topics still to complete','left')+statCard(s.green+'/'+s.total,'Rated Green')+statCard(s.mastered+'/'+s.total,'Flashcards mastered')+statCard(s.started+'/'+s.total,'Topics started')+statCard(s.notStarted,'Not started');
+$('stats').innerHTML=statCard(s.ready+'/'+s.total,'Revision-ready · '+s.percent+'%','primary')+statCard(s.left,'Topics still to complete','left')+statCard(s.green+'/'+s.total,'Rated Green')+statCard(s.mastered+'/'+s.total,'Core flashcards mastered')+statCard(s.started+'/'+s.total,'Topics started')+statCard(s.notStarted,'Not started');
 const ratings=[['red','Red','#d56d60'],['amber','Amber','#e8b34f'],['green','Green','#38af8f'],['unrated','Not rated','#d8e5eb']];
 $('readinessBar').innerHTML=ratings.map(([key,label,color])=>'<i style="width:'+(s.total?100*s[key]/s.total:0)+'%;background:'+color+'"></i>').join('');
 $('readinessBar').setAttribute('aria-label',ratings.map(([key,label])=>label+': '+s[key]).join(', '));
 $('confidenceLegend').innerHTML=ratings.map(([key,label,color])=>'<span><i class="legend-dot" style="background:'+color+'"></i>'+label+'<strong>'+s[key]+'</strong></span>').join('');
-let saved=getStore('ocr-waves-mastered-v1',[]),known=Array.isArray(saved)?new Set(saved.filter(v=>Number.isInteger(v)&&v>=0&&v<20)).size:0;
-$('extraWaves').innerHTML=items.some(t=>t.module==='P5')?'<strong>Original Waves lab: '+known+'/20 flashcards mastered</strong><br><span class="sub">Separate practice deck; not double-counted in checklist readiness.</span><br><a href="waves.html#quiz">Open Waves practice</a>':'';
-$('extraWaves').hidden=!items.some(t=>t.module==='P5');
+let practice=items.flatMap(practiceCards),known=practice.filter(c=>mastered[c.id]).length;
+$('extraWaves').innerHTML=practice.length?'<strong>'+known+'/'+practice.length+' additional practice cards mastered</strong><br><span class="sub">Included in the individual topic breakdown; not double-counted as completed checklist topics.</span>':'';
+$('extraWaves').hidden=!practice.length;
 }
 function readSettings(){return {exam:$('examDate').value,target:$('targetDate').value,minutes:Number($('dailyMinutes').value),perTopic:Number($('topicMinutes').value),days:[...$('dayChoices').querySelectorAll('input:checked')].map(x=>Number(x.value))}}
 function initForm(){const today=P.localDate();$('examDate').min=today;$('targetDate').min=today;$('examDate').value=settings.exam||'';$('targetDate').value=settings.target||'';$('dailyMinutes').value=Number(settings.minutes)||defaults.minutes;$('topicMinutes').value=Number(settings.perTopic)||defaults.perTopic;
@@ -49,7 +49,7 @@ if(plan.sessions.length>1){html+='<h3>Remaining daily plan</h3><p class="sub">Th
 }else html+='<div class="note"><strong>Use your remaining time:</strong> Revisit weaker questions, try past papers and practise explaining answers without notes.</div>';
 root.innerHTML=html;
 }
-function moduleStats(t){let s=P.stats(t);return s.ready+'/'+s.total+' ready · '+s.left+' left · '+s.mastered+' cards mastered'}
+function moduleStats(t){let s=P.stats(t),deck=cardsForTopics(t),count=deck.filter(c=>mastered[c.id]).length;return s.ready+'/'+s.total+' ready · '+s.left+' left · '+count+'/'+deck.length+' cards mastered'}
 function renderDetails(items){let root=$('moduleBreakdown'),html='';for(let m of modules){let all=items.filter(t=>t.module===m.id),s=P.stats(all);if(!all.length)continue;let ts=all.filter(t=>detailMode==='all'||(detailMode==='ready'?P.ready(t):!P.ready(t)));if(!ts.length)continue;html+='<details class="module-track"><summary><div class="row-head"><span>'+esc(m.id+' · '+m.name)+'</span><small>'+s.percent+'%</small></div><p>'+esc(moduleStats(all))+'</p><div class="rail"><i style="width:'+s.percent+'%"></i></div></summary><div class="topic-track-list">'+ts.map(trackItem).join('')+'</div></details>'}
 root.innerHTML=html||'<p class="sub">No topics match this filter.</p>';
 }
@@ -61,4 +61,4 @@ function renderAll(){refreshStoredProgress();const items=currentItems();renderOv
 $('detailFilter').addEventListener('click',e=>{let b=e.target.closest('button');if(!b)return;detailMode=b.dataset.filter;$('detailFilter').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));renderDetails(currentItems())});
 initForm();courseUI(renderAll);renderAll();
 window.addEventListener('pageshow',()=>{const saved=getStore('ocr-physics-course','all');if(courseNames[saved])course=saved;courseUI(renderAll);renderAll()});
-window.addEventListener('storage',e=>{if([planKey,activityKey,'ocr-physics-confidence-v1','ocr-physics-mastered-v1','ocr-waves-mastered-v1','ocr-physics-course'].includes(e.key)){if(e.key===planKey){settings={...defaults,...getStore(planKey,{})};if(!Array.isArray(settings.days))settings.days=defaults.days;location.reload();return}if(e.key==='ocr-physics-course'){let c=getStore('ocr-physics-course','all');if(courseNames[c])course=c;courseUI(renderAll)}renderAll()}});
+window.addEventListener('storage',e=>{if([planKey,activityKey,'ocr-physics-confidence-v1','ocr-physics-mastered-v1','ocr-physics-course'].includes(e.key)){if(e.key===planKey){settings={...defaults,...getStore(planKey,{})};if(!Array.isArray(settings.days))settings.days=defaults.days;location.reload();return}if(e.key==='ocr-physics-course'){let c=getStore('ocr-physics-course','all');if(courseNames[c])course=c;courseUI(renderAll)}renderAll()}});

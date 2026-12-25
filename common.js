@@ -8,6 +8,14 @@ function setStore(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}
 let course=getStore('ocr-physics-course','all');if(!courseNames[course])course='all';
 let confidence=getStore('ocr-physics-confidence-v1',{});if(!confidence||typeof confidence!=='object')confidence={};
 let mastered=getStore('ocr-physics-mastered-v1',{});if(!mastered||typeof mastered!=='object')mastered={};
+// Import old Waves flashcard marks once; never resurrect a deliberate reset.
+function importWaveProgress(){if(getStore('ocr-physics-wave-import-v1',false)||typeof window.migrateWaveMastery!=='function')return;const legacy=getStore('ocr-waves-mastered-v1',[]);mastered=window.migrateWaveMastery(mastered,legacy);setStore('ocr-physics-mastered-v1',mastered);setStore('ocr-physics-wave-import-v1',true)}
+importWaveProgress();
+function practiceCards(t){return (window.PHYSICS_PRACTICE_CARDS||[]).filter(c=>c.topicId===t.id)}
+function cardsForTopic(t){return [{...t,topicId:t.id,practice:false},...practiceCards(t)]}
+function cardsForTopics(ts){return ts.flatMap(cardsForTopic)}
+function readyCount(ts){return ts.filter(t=>revisionReady(t.id)).length}
+function reconcileTopicCard(id){if(id==='p5-01'&&mastered['p5-practice-07']&&mastered['p5-practice-08'])mastered[id]=true}
 const shown=t=>course==='all'||t[course]===true;
 function listTopics(m){return m.topics.filter(shown)}
 function setCourse(c){if(!courseNames[c])return;course=c;setStore('ocr-physics-course',course)}

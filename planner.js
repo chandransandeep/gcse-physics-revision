@@ -8,7 +8,7 @@
   const weekday=n=>new Date(n*DAY).getUTCDay();
   const dateLabel=(date,full=false)=>{const n=day(date);return n===null?'Not set':new Intl.DateTimeFormat('en-GB',{weekday:'short',day:'numeric',month:'short',...(full?{year:'numeric'}:{}),timeZone:'UTC'}).format(n*DAY)};
   const ready=t=>t.rating==='green'&&!!t.mastered;
-  const started=t=>!!t.rating||!!t.mastered;
+  const started=t=>!!t.rating||!!t.mastered||Number(t.practiceMastered)>0;
   function stats(items){let s={total:items.length,ready:0,started:0,mastered:0,red:0,amber:0,green:0,unrated:0};for(const t of items){s[t.rating&&['red','amber','green'].includes(t.rating)?t.rating:'unrated']++;if(ready(t))s.ready++;if(started(t))s.started++;if(t.mastered)s.mastered++}s.left=s.total-s.ready;s.notStarted=s.total-s.started;s.percent=s.total?Math.round(100*s.ready/s.total):0;return s}
   function priority(t){return ({red:0,amber:1,green:3})[t.rating]??2}
   function build(items,settings,today=localDate()){
