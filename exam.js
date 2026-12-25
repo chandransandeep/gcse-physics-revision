@@ -2,7 +2,7 @@
  const p=new URLSearchParams(location.search), S=window.StudyEngine;let m=modules.find(m=>m.id===p.get('m'))||modules.find(m=>listTopics(m).length)||modules[0],scope=p.get('topic')||'all',allowAll=p.get('scope')==='all',mode=p.get('mode')==='weak'?'weak':'mixed';
  let questions=[],index=0,selected=-1,marked=false,shownScheme=false,session=[],current=null;
  function topics(){return allowAll?m.topics:listTopics(m)}
- function link(t=null,view='learn'){const outside=t&&!shown(t),suffix=outside?'&scope=all':'';return 'topic.html?m='+m.id+suffix+(view==='sheet'?'&view=sheet':'')+(t?'#'+t.id:'')}
+ function link(t=null,view='learn'){const outside=t&&!shown(t),suffix=outside||allowAll?'&scope=all':'';return 'topic.html?m='+m.id+suffix+(view==='sheet'?'&view=sheet':'')+(t?'#'+t.id:'')}
  function syncConfig(){const ts=topics();$('examModule').innerHTML=modules.filter(mm=>allowAll||listTopics(mm).length||mm.id===m.id).map(mm=>'<option value="'+mm.id+'">'+esc(mm.id+' · '+mm.name)+'</option>').join('');$('examModule').value=m.id;
  if(scope!=='all'&&!ts.some(t=>t.id===scope)){scope='all';$('examCourseNote').textContent='The requested subtopic is outside your selected checklist. Choose Show full module to include it.'}
  else $('examCourseNote').textContent=allowAll&&course!=='all'?'Full module practice; includes material outside your checklist.':courseNames[course]+' · '+ts.length+' subtopics.';
