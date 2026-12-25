@@ -32,3 +32,17 @@ main.lesson-layout{max-width:1160px;grid-template-columns:minmax(0,1fr);align-it
   .sheet-row{grid-template-columns:125px 1fr}
   .sheet-row.with-visual{grid-template-columns:125px 1fr 180px}
 }
+
+/* Whole-module entry points on every home card. */
+.hub-page .hero-inner,.hub-page .course-wrap{max-width:1160px}
+.hub-enhanced .module-actions{grid-template-columns:1fr 1fr;gap:7px}
+.hub-enhanced .module-actions a:nth-child(2){grid-column:2}
+.hub-enhanced .module-actions a:last-child{grid-column:1/-1;color:#096fac;background:#fff;border-color:#c4dbe6;gap:8px}
+.module-card-count{font-size:12px;padding:2px 7px;border-radius:20px;background:#e5f3fa;color:#096fac}
+@media(min-width:1050px){.hub-grid.hub-enhanced{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1280px){.hub-grid.hub-enhanced{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+.quiz-tools{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:8px;margin:0 0 12px}
+.quiz-tools label{display:grid;gap:4px;color:#c9e7f0;font-weight:700;font-size:13px;min-width:0}
+.quiz-tools select{width:100%;min-width:0;max-width:100%;min-height:44px;padding:8px 6px;background:#1d405a;color:#fff;border:1px solid #52758b;border-radius:9px;font:inherit}
+.quiz-restart{display:block;width:100%;border:1px solid #84c9d2;background:#9ee3df;color:#10273f;font-weight:800;border-radius:12px;padding:9px 12px;margin:8px 0}
