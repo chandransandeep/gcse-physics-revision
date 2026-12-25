@@ -1,6 +1,7 @@
 (() => {
  const S=PastPaperStore, E=esc, el=$;
- let p=null,d=null,result=null,doc='question',showPDF=false;
+ let p=null,d=null,result=null,doc='question',showPDF=false,viewerStage=null,widePDF=false;
+ const frames=new Map(),rotations=new Map();
  const date=t=>new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
  const pct=r=>Math.round(r.score/r.total*100);
  const name=p=>p.year+' · Paper '+p.paper;
@@ -17,7 +18,7 @@
      return '<article class="card pp-paper-card"><span class="pp-tag">'+E(x.code)+' · '+E(x.tier)+'</span><h2>'+E(name(x))+'</h2><div class="pp-meta"><span class="pp-chip">'+x.minutes+' min</span><span class="pp-chip">'+x.total+' marks</span><span>'+x.mc+' multiple choice</span></div><div class="pp-progress-text">'+(draft?(draft.stage==='mark'?'Awaiting marking':'Session saved'):h.length?'Best '+best+'% · Latest '+h[0].score+'/'+x.total:'Not started')+'</div><div class="pp-actions"><button class="pp-primary" data-start="'+x.id+'">'+(draft?'Resume paper':h.length?'Practise again':'Start paper')+'</button><a class="pp-link" href="'+E(x.question)+'" target="_blank" rel="noopener">View PDF ↗</a>'+(h.length?'<button class="pp-link" data-result="'+x.id+'">Results ('+h.length+')</button>':'')+(draft?'<button class="pp-danger" data-discard="'+x.id+'">Discard session</button>':'')+'</div></article>';
    }).join('');
  }
- function showCatalogue(){p=null;d=null;result=null;el('paperSession').hidden=true;el('paperCatalogue').hidden=false;el('paperFrame').removeAttribute('src');showPDF=false;el('pdfArea').hidden=true;el('showDocument').textContent='Show PDF here';catalogue();history.replaceState(null,'',location.pathname);window.scrollTo(0,0)}
+ function showCatalogue(){p=null;d=null;result=null;el('paperSession').hidden=true;el('paperCatalogue').hidden=false;clearViewer();catalogue();history.replaceState(null,'',location.pathname);window.scrollTo(0,0)}
  function start(id,force=false){
    p=S.paper(id);if(!p)return;d=S.draft(id);if(force&&d&&!confirm('Replace your unfinished practice session?'))return;
    if(!d||force)d=S.create(p,el('paperMode').value);
@@ -29,21 +30,46 @@
    showSession();renderResult();
  }
  function showSession(){
-   el('paperCatalogue').hidden=true;el('paperSession').hidden=false;
+   clearViewer();el('paperCatalogue').hidden=true;el('paperSession').hidden=false;
    el('sessionMeta').textContent=qualification(p)+' · '+p.tier+' · '+p.code;
    el('sessionTitle').textContent=name(p)+' · '+p.total+' marks';
    history.replaceState(null,'','?id='+encodeURIComponent(p.id));window.scrollTo(0,0);
  }
- function setDocument(type,reset=false){
-   doc=type;const url=p[doc];el('documentTitle').textContent='Official OCR '+(doc==='mark'?'mark scheme':'question paper');el('openDocument').href=url;
-   el('switchDocument').hidden=!(d?.stage==='mark'||result);el('switchDocument').textContent=doc==='mark'?'Switch to question paper':'Switch to mark scheme';
-   el('paperExtras').innerHTML=p.extras.map(x=>'<a href="'+E(x.url)+'" target="_blank" rel="noopener">'+E(x.label)+' ↗</a>').join('');
-   if(reset){showPDF=false;el('paperFrame').removeAttribute('src');el('pdfArea').hidden=true;el('showDocument').textContent='Show PDF here'}
-   if(showPDF)el('paperFrame').src=url;
+ function documents(){
+   const docs=[{id:'question',label:'Question paper',title:'Official OCR question paper',url:p.question}];
+   p.extras.forEach((extra,i)=>docs.push({id:'extra-'+i,label:extra.label==='OCR equation / data sheet'?'Equation / data sheet':extra.label==='Additional equation sheet'?'Extra equation sheet':extra.label,title:extra.label,url:extra.url}));
+   if(d?.stage==='mark'||result)docs.push({id:'mark',label:'Mark scheme',title:'Official OCR mark scheme',url:p.mark});
+   return docs;
+ }
+ function clearViewer(){
+   frames.clear();rotations.clear();el('pdfViewport').replaceChildren();viewerStage=null;showPDF=false;widePDF=false;el('pdfArea').hidden=true;el('paperWorkspace').classList.remove('pdf-wide');el('expandPDF').setAttribute('aria-pressed','false');el('expandPDF').textContent='Widen PDF';el('showDocument').textContent='Show PDF here';
+ }
+ function fitPDF(){
+   if(!showPDF)return;const frame=frames.get(doc);if(!frame)return;
+   const box=el('pdfViewport'),angle=rotations.get(doc)||0,sideways=angle%180!==0;
+   frame.style.width=(sideways?box.clientHeight:box.clientWidth)+'px';
+   frame.style.height=(sideways?box.clientWidth:box.clientHeight)+'px';
+   frame.style.transform='translate(-50%, -50%) rotate('+angle+'deg)';
+   el('rotationLabel').textContent=((angle%360+360)%360)+'°';
+ }
+ function displayPDF(){
+   el('pdfArea').hidden=!showPDF;el('showDocument').textContent=showPDF?'Hide PDF':'Show PDF here';
+   if(!showPDF)return;
+   const active=documents().find(x=>x.id===doc);if(!active)return;
+   if(!frames.has(doc)){
+     const frame=document.createElement('iframe');frame.title=active.title;frame.src=active.url;el('pdfViewport').appendChild(frame);frames.set(doc,frame);
+   }
+   for(const [id,frame] of frames)frame.hidden=id!==doc;
+   fitPDF();
+ }
+ function setDocument(type,open=false){
+   const ds=documents(),active=ds.find(x=>x.id===type)||ds[0];doc=active.id;el('documentTitle').textContent=active.title;el('openDocument').href=active.url;
+   el('documentTabs').innerHTML=ds.map(x=>'<button type="button" data-doc="'+E(x.id)+'" aria-pressed="'+(doc===x.id)+'">'+E(x.label)+'</button>').join('');
+   if(open)showPDF=true;displayPDF();
  }
  function stages(stage){
    for(const s of ['answer','mark','result'])el(s+'Stage').hidden=stage!==s;
-   setDocument(stage==='answer'?'question':'mark',true);
+   if(viewerStage!==stage){viewerStage=stage;setDocument(stage==='answer'?'question':'mark',showPDF||window.innerWidth>740)}
  }
  function updateStatus(){
    if(!p||!d)return;
@@ -104,8 +130,13 @@
  el('zeroMarks').onclick=()=>safely(()=>{if(!confirm('Award zero to every unmarked written question?'))return;p.written.forEach(q=>{if(!Number.isInteger(d.scores[q.q]))d.scores[q.q]=0});S.save(d);renderMark()});
  el('savePaper').onclick=()=>safely(()=>{result=S.complete(p,d);d=null;renderResult();window.scrollTo(0,0)});
  el('tryAgain').onclick=()=>safely(()=>start(p.id,true));
- el('showDocument').onclick=()=>{showPDF=!showPDF;el('pdfArea').hidden=!showPDF;el('showDocument').textContent=showPDF?'Hide PDF':'Show PDF here';if(showPDF)el('paperFrame').src=p[doc];else el('paperFrame').removeAttribute('src')};
- el('switchDocument').onclick=()=>setDocument(doc==='mark'?'question':'mark');
+ el('showDocument').onclick=()=>{showPDF=!showPDF;displayPDF()};
+ el('documentTabs').addEventListener('click',e=>{const b=e.target.closest('[data-doc]');if(b)setDocument(b.dataset.doc,true)});
+ function rotate(by){rotations.set(doc,((rotations.get(doc)||0)+by+360)%360);fitPDF()}
+ el('rotateLeft').onclick=()=>rotate(-90);el('rotateRight').onclick=()=>rotate(90);
+ el('resetRotation').onclick=()=>{rotations.set(doc,0);fitPDF()};
+ el('expandPDF').onclick=()=>{widePDF=!widePDF;el('paperWorkspace').classList.toggle('pdf-wide',widePDF);el('expandPDF').setAttribute('aria-pressed',String(widePDF));el('expandPDF').textContent=widePDF?'Side-by-side':'Widen PDF';fitPDF()};
+ window.addEventListener('resize',fitPDF);if(window.ResizeObserver)new ResizeObserver(fitPDF).observe(el('pdfViewport'));
  setInterval(timer,1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)timer()});
  el('paperCourse').value=course==='all'?'J249-Higher':'J250-'+(course==='foundation'?'Foundation':'Higher');
  const id=new URLSearchParams(location.search).get('id'),initial=S.paper(id);if(initial)el('paperCourse').value=initial.code+'-'+initial.tier;catalogue();if(initial){if(S.draft(id))safely(()=>start(id));else if(S.history(id).length)showResult(id)}
