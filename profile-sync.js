@@ -51,9 +51,10 @@
  };
  async function api(body){
    if(!window.GCSE_PROFILE_API)throw Error('Online profiles are not connected yet.');
-   const payload=JSON.stringify(body),ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),35000);
+   const passwordWork=body.action==='upgrade'||((body.action==='signup'||body.action==='enter')&&typeof body.password==='string'&&body.password.length>0);
+   const payload=JSON.stringify(body),ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),passwordWork?120000:35000);
    try{
-    const r=await fetch(window.GCSE_PROFILE_API,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:payload,redirect:'follow',credentials:'omit',signal:ctrl.signal,keepalive:payload.length<30000});
+    const r=await fetch(window.GCSE_PROFILE_API,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:payload,redirect:'follow',credentials:'omit',signal:ctrl.signal,keepalive:body.action==='sync'&&payload.length<30000});
     if(!r.ok)throw Error('The profile service is unavailable. Try again.');
     const data=await r.json();if(!data.ok)throw Error(data.error||'Profile request failed.');return data;
    }catch(e){if(e.name==='AbortError'||e instanceof TypeError||e instanceof SyntaxError)throw Error('Could not reach Google Sheets. Your local progress is safe. Try again.');throw e}finally{clearTimeout(timeout)}
@@ -85,7 +86,7 @@
   if(active)await sync(false);
   const key=name.toLowerCase();
   let r=await api(signup?{action:'signup',name,state:copyGuest?snap(null):{},authMode,password}:{action:'enter',name,password});
-  if(!signup&&hasPending(key))r=await saveFor(r.name,key,r.token||'');
+  if(!signup&&hasPending(key)){const login=r;const saved=await saveFor(r.name,key,r.token||'');r={...saved,token:login.token||'',authMode:login.authMode||'simple'};}
   writeState(key,r.state);write(metaKey(key),{base:r.state,version:r.version,lastSync:Date.now()});
   write(prefix(key)+'ocr-physics-wave-import-v1',true);
   if(signup&&copyGuest){const raw=LS.getItem('ocr-physics-past-drafts-v1');if(raw!==null)LS.setItem(prefix(key)+'ocr-physics-past-drafts-v1',raw)}
