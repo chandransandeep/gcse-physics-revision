@@ -6,13 +6,15 @@
   signup=create;$('profileHeading').textContent=create?'Create a profile':'Enter your profile';
   $('enterMode').setAttribute('aria-pressed',String(!create));$('createMode').setAttribute('aria-pressed',String(create));
   $('profileSubmit').textContent=create?'Create profile →':'Enter profile →';
-  $('migrateOption').hidden=!(create&&S.hasGuestProgress());
-  $('passwordLabel').hidden=!create;$('passwordMode').hidden=!create;
-  $('profilePassword').required=create&&$('passwordModeSelect').value==='private';
-  $('loginPasswordWrap').hidden=create;$('profileMessage').textContent='';
+  $('migrateOption').hidden=!(create&&S.hasGuestProgress());$('passwordMode').hidden=!create;
+  const secure=!create||$('passwordModeSelect').value==='private';
+  $('passwordEntry').hidden=!secure;$('profilePassword').required=create&&secure;
+  $('passwordFieldLabel').textContent=create?'Create password':'Password (leave blank for simple profiles)';
+  $('passwordFieldHint').textContent=create?'Use at least 10 characters. A memorable passphrase is best.':'Required only for password-protected profiles.';
+  $('profileMessage').textContent='';
  }
  $('enterMode').onclick=()=>change(false);$('createMode').onclick=()=>change(true);
- $('passwordModeSelect').onchange=()=>{$('profilePassword').required=signup&&$('passwordModeSelect').value==='private';$('passwordHint').textContent=$('passwordModeSelect').value==='private'?'Use at least 10 characters. A memorable passphrase is best.':'Anyone knowing the profile name can access its progress.'};
+ $('passwordModeSelect').onchange=()=>{const secure=$('passwordModeSelect').value==='private';$('passwordEntry').hidden=!secure;$('profilePassword').required=signup&&secure;$('passwordFieldLabel').textContent='Create password'};
  $('profileForm').onsubmit=async e=>{
   e.preventDefault();$('profileSubmit').disabled=true;
   $('profileMessage').textContent=signup?'Creating your profile…':'Checking your profile…';
