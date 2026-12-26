@@ -1,0 +1,52 @@
+name: Deploy Google Apps Script profile backend
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "profile-backend/**"
+      - ".github/workflows/deploy-profile-backend.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apps-script-profile-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install clasp
+        run: npm install --global @google/clasp
+
+      - name: Configure clasp credentials
+        env:
+          CLASP_CREDENTIALS: ${{ secrets.CLASP_CREDENTIALS }}
+          GAS_SCRIPT_ID: ${{ secrets.GAS_SCRIPT_ID }}
+        run: |
+          test -n "$CLASP_CREDENTIALS" || (echo "Missing CLASP_CREDENTIALS repository secret"; exit 1)
+          test -n "$GAS_SCRIPT_ID" || (echo "Missing GAS_SCRIPT_ID repository secret"; exit 1)
+          mkdir -p "$HOME/.clasprc"
+          printf '%s' "$CLASP_CREDENTIALS" > "$HOME/.clasprc.json"
+          printf '{"scriptId":"%s","rootDir":"profile-backend"}\n' "$GAS_SCRIPT_ID" > .clasp.json
+
+      - name: Push Apps Script source
+        run: clasp push --force
+
+      - name: Update existing web app deployment
+        env:
+          GAS_DEPLOYMENT_ID: ${{ secrets.GAS_DEPLOYMENT_ID }}
+        run: |
+          test -n "$GAS_DEPLOYMENT_ID" || (echo "Missing GAS_DEPLOYMENT_ID repository secret"; exit 1)
+          clasp deploy --deploymentId "$GAS_DEPLOYMENT_ID" --description "GitHub Actions $GITHUB_SHA"
