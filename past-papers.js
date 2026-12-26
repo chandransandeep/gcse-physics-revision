@@ -15,8 +15,8 @@
    el('catalogueStats').innerHTML=stat(st.attempted+'/'+st.available,'Papers completed')+stat(st.inProgress,'In progress')+stat(st.latest?pct(st.latest)+'%':'—','Latest result');
    el('paperGrid').innerHTML=ps.filter(x=>year==='all'||String(x.year)===year).sort((a,b)=>b.year-a.year||a.paper-b.paper).map(x=>{
      const h=S.history(x.id),draft=S.draft(x.id),best=h.length?Math.max(...h.map(pct)):null;
-     return '<article class="card pp-paper-card"><span class="pp-tag">'+E(x.code)+' · '+E(x.tier)+'</span><h2>'+E(name(x))+'</h2><div class="pp-meta"><span class="pp-chip">'+x.minutes+' min</span><span class="pp-chip">'+x.total+' marks</span><span>'+x.mc+' multiple choice</span></div><div class="pp-progress-text">'+(draft?(draft.stage==='mark'?'Awaiting marking':'Session saved'):h.length?'Best '+best+'% · Latest '+h[0].score+'/'+x.total:'Not started')+'</div><div class="pp-actions"><button class="pp-primary" data-start="'+x.id+'">'+(draft?'Resume paper':h.length?'Practise again':'Start paper')+'</button><a class="pp-link" href="'+E(x.question)+'" target="_blank" rel="noopener">View PDF ↗</a>'+(h.length?'<button class="pp-link" data-result="'+x.id+'">Results ('+h.length+')</button>':'')+(draft?'<button class="pp-danger" data-discard="'+x.id+'">Discard session</button>':'')+'</div></article>';
-   }).join('');
+     return '<article class="card pp-paper-card"><span class="pp-tag">'+E(x.code)+' · '+E(x.tier)+'</span><h2>'+E(name(x))+'</h2><div class="pp-meta"><span class="pp-chip">'+x.minutes+' min</span><span class="pp-chip">'+x.total+' marks</span><span>'+x.mc+' multiple choice</span></div><div class="pp-progress-text">'+(draft?(draft.stage==='mark'?'Awaiting marking':'Session saved'):h.length?'Best '+best+'% · Latest '+h[0].score+'/'+x.total:'Not started')+'</div><div class="pp-actions"><button class="pp-primary" data-start="'+x.id+'">'+(draft?'Resume paper':h.length?'Practise again':'Start paper')+'</button><a class="pp-link" data-paper-url="'+E(x.question)+'" href="'+E(PaperOffline.url(x.question))+'" target="_blank" rel="noopener">View PDF ↗</a>'+(h.length?'<button class="pp-link" data-result="'+x.id+'">Results ('+h.length+')</button>':'')+(draft?'<button class="pp-danger" data-discard="'+x.id+'">Discard session</button>':'')+'</div><div class="pp-offline-row"><span data-paper-offline-status="'+E(x.id)+'">Checking PDFs…</span><button type="button" class="pp-link" data-offline-paper="'+E(x.id)+'">Save offline</button></div></article>';
+   }).join('');PaperOffline.renderCards();
  }
  function showCatalogue(){p=null;d=null;result=null;el('paperSession').hidden=true;el('paperCatalogue').hidden=false;clearViewer();catalogue();history.replaceState(null,'',location.pathname);window.scrollTo(0,0)}
  function start(id,force=false){
@@ -57,13 +57,13 @@
    if(!showPDF)return;
    const active=documents().find(x=>x.id===doc);if(!active)return;
    if(!frames.has(doc)){
-     const frame=document.createElement('iframe');frame.title=active.title;frame.src=active.url;el('pdfViewport').appendChild(frame);frames.set(doc,frame);
+     const frame=document.createElement('iframe');frame.title=active.title;frame.src=PaperOffline.url(active.url);el('pdfViewport').appendChild(frame);frames.set(doc,frame);
    }
    for(const [id,frame] of frames)frame.hidden=id!==doc;
    fitPDF();
  }
  function setDocument(type,open=false){
-   const ds=documents(),active=ds.find(x=>x.id===type)||ds[0];doc=active.id;el('documentTitle').textContent=active.title;el('openDocument').href=active.url;
+   const ds=documents(),active=ds.find(x=>x.id===type)||ds[0];doc=active.id;el('documentTitle').textContent=active.title;el('openDocument').dataset.paperUrl=active.url;el('openDocument').href=PaperOffline.url(active.url);
    el('documentTabs').innerHTML=ds.map(x=>'<button type="button" data-doc="'+E(x.id)+'" aria-pressed="'+(doc===x.id)+'">'+E(x.label)+'</button>').join('');
    if(open)showPDF=true;displayPDF();
  }
@@ -92,7 +92,7 @@
  function renderQuestion(){
    if(d.stage!=='answer')return;
    const qs=S.questions(p),i=qs.findIndex(q=>q.q===d.current),q=qs[i]||qs[0];d.current=q.q;
-   el('currentQuestion').innerHTML='<div class="pp-meta"><span class="pp-tag">Section '+(q.mc?'A · Multiple choice':'B · Written')+'</span><span>'+q.m+' mark'+(q.m===1?'':'s')+'</span></div><h2>Question '+q.q+'</h2><p class="sub">'+(q.mc?'Read question '+q.q+' in the official PDF, then select your answer.':'Answer every subpart of question '+q.q+'. Use the paper for calculations, graphs or diagrams.')+'</p>'+(q.page?'<a class="pp-tag" href="'+E(p.question)+'#page='+q.page+'" target="_blank" rel="noopener">Open question page '+q.page+' ↗</a>':'')+
+   el('currentQuestion').innerHTML='<div class="pp-meta"><span class="pp-tag">Section '+(q.mc?'A · Multiple choice':'B · Written')+'</span><span>'+q.m+' mark'+(q.m===1?'':'s')+'</span></div><h2>Question '+q.q+'</h2><p class="sub">'+(q.mc?'Read question '+q.q+' in the official PDF, then select your answer.':'Answer every subpart of question '+q.q+'. Use the paper for calculations, graphs or diagrams.')+'</p>'+(q.page?'<a class="pp-tag" href="'+E(PaperOffline.url(p.question))+'#page='+q.page+'" target="_blank" rel="noopener">Open question page '+q.page+' ↗</a>':'')+
     (q.mc?'<div class="pp-choice-grid">'+['A','B','C','D'].map(a=>'<button type="button" data-choice="'+a+'" aria-pressed="'+(d.answers[q.q]===a)+'">'+a+'</button>').join('')+'</div>':'<textarea id="paperAnswer" aria-label="Your written answer" maxlength="1800" rows="5" placeholder="Type your answer or notes here…">'+E(d.answers[q.q]||'')+'</textarea><label class="pp-check"><input id="onPaper" type="checkbox" '+(d.onPaper[q.q]?'checked':'')+'> I answered this question on paper</label>')+
     '<button type="button" class="pp-clear" id="clearAnswer">Clear answer</button>';
    el('previousQ').disabled=i<=0;el('nextQ').disabled=i>=qs.length-1;el('flagQ').textContent=d.flags[q.q]?'⚑ Unflag':'⚑ Flag';el('flagQ').setAttribute('aria-pressed',String(!!d.flags[q.q]));
@@ -117,11 +117,11 @@
    stages('result');el('timerBox').classList.remove('urgent');el('timerLabel').textContent='Result';el('timerValue').textContent=pct(result)+'%';
    el('sessionStatus').textContent='Completed '+date(result.finishedAt)+' · '+(result.mode==='timed'?'Timed':'Untimed');el('sessionBar').style.width='100%';
    const h=S.history(p.id);
-   el('paperResult').innerHTML='<div class="pp-score"><strong>'+result.score+' / '+p.total+' · '+pct(result)+'%</strong><span>Section A: '+result.mc+'/'+p.mc+' · Section B: '+(result.score-result.mc)+'/'+(p.total-p.mc)+'</span></div><h3>Multiple-choice review</h3><p class="sub">Your answer / correct answer</p><div class="pp-mc-results">'+mcHTML(result.answers)+'</div><h3>Written question breakdown</h3>'+p.written.map(q=>'<div class="pp-result-row"><a href="'+E(p.question)+'#page='+q.page+'" target="_blank" rel="noopener">Question '+q.q+' ↗</a><strong>'+result.written[q.q]+'/'+q.m+'</strong></div>').join('')+'<h3>Attempt history</h3>'+h.map(r=>'<div class="pp-result-row"><span>'+date(r.finishedAt)+' · '+E(r.mode)+'</span><button type="button" class="pp-clear" data-attempt="'+E(r.id)+'">'+r.score+'/'+p.total+' · '+pct(r)+'%</button><button class="pp-danger pp-remove" type="button" data-delete-attempt="'+E(r.id)+'">Remove</button></div>').join('');
+   el('paperResult').innerHTML='<div class="pp-score"><strong>'+result.score+' / '+p.total+' · '+pct(result)+'%</strong><span>Section A: '+result.mc+'/'+p.mc+' · Section B: '+(result.score-result.mc)+'/'+(p.total-p.mc)+'</span></div><h3>Multiple-choice review</h3><p class="sub">Your answer / correct answer</p><div class="pp-mc-results">'+mcHTML(result.answers)+'</div><h3>Written question breakdown</h3>'+p.written.map(q=>'<div class="pp-result-row"><a href="'+E(PaperOffline.url(p.question))+'#page='+q.page+'" target="_blank" rel="noopener">Question '+q.q+' ↗</a><strong>'+result.written[q.q]+'/'+q.m+'</strong></div>').join('')+'<h3>Attempt history</h3>'+h.map(r=>'<div class="pp-result-row"><span>'+date(r.finishedAt)+' · '+E(r.mode)+'</span><button type="button" class="pp-clear" data-attempt="'+E(r.id)+'">'+r.score+'/'+p.total+' · '+pct(r)+'%</button><button class="pp-danger pp-remove" type="button" data-delete-attempt="'+E(r.id)+'">Remove</button></div>').join('');
    el('paperResult').querySelectorAll('[data-attempt]').forEach(b=>b.onclick=()=>{result=h.find(r=>r.id===b.dataset.attempt);renderResult()});
    el('paperResult').querySelectorAll('[data-delete-attempt]').forEach(b=>b.onclick=()=>safely(()=>{if(!confirm('Remove this single completed attempt? All other paper results and revision progress will be kept.'))return;S.deleteAttempt(p.id,b.dataset.deleteAttempt);const remaining=S.history(p.id);if(!remaining.length){showCatalogue();return}result=remaining.find(r=>r.id===result.id)||remaining[0];renderResult()}));
  }
- el('paperGrid').onclick=e=>{const b=e.target.closest('button');if(!b)return;safely(()=>{if(b.dataset.start)start(b.dataset.start);if(b.dataset.result)showResult(b.dataset.result);if(b.dataset.discard&&confirm('Discard this unfinished paper session? Completed attempts and all other progress will be kept.')){S.discardDraft(b.dataset.discard);catalogue()}})};
+ el('paperGrid').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.offlinePaper){PaperOffline.open(S.paper(b.dataset.offlinePaper));return}safely(()=>{if(b.dataset.start)start(b.dataset.start);if(b.dataset.result)showResult(b.dataset.result);if(b.dataset.discard&&confirm('Discard this unfinished paper session? Completed attempts and all other progress will be kept.')){S.discardDraft(b.dataset.discard);catalogue()}})};
  el('paperCourse').onchange=catalogue;el('paperYear').onchange=catalogue;
  el('backCatalogue').onclick=showCatalogue;el('questionNav').onclick=e=>{const b=e.target.closest('[data-q]');if(b)safely(()=>{d.current=Number(b.dataset.q);S.save(d);renderQuestion()})};
  el('nextQ').onclick=()=>safely(()=>next(1));el('previousQ').onclick=()=>safely(()=>next(-1));
@@ -140,5 +140,6 @@
  setInterval(timer,1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)timer()});
  el('paperCourse').value=course==='all'?'J249-Higher':'J250-'+(course==='foundation'?'Foundation':'Higher');
  const id=new URLSearchParams(location.search).get('id'),initial=S.paper(id);if(initial)el('paperCourse').value=initial.code+'-'+initial.tier;catalogue();if(initial){if(S.draft(id))safely(()=>start(id));else if(S.history(id).length)showResult(id)}
- window.addEventListener('pageshow',()=>{if(!p)catalogue();else timer()});
+ window.addEventListener('pageshow',()=>{PaperOffline.refresh();if(!p)catalogue();else timer()});
+ window.addEventListener('paper-offline-change',()=>{PaperOffline.renderCards();if(p){const active=documents().find(x=>x.id===doc);if(active){el('openDocument').href=PaperOffline.url(active.url);const frame=frames.get(doc);if(frame&&frame.getAttribute('src')!==PaperOffline.url(active.url)){frame.src=PaperOffline.url(active.url)}}}});
 })();
