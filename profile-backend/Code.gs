@@ -22,7 +22,16 @@ function setup(){
  props.setProperty('DB_ID',book.getId()); if(!props.getProperty('AUTH_PEPPER'))props.setProperty('AUTH_PEPPER',Utilities.getUuid()+Utilities.getUuid()); console.log('Private spreadsheet created: '+book.getUrl());
 }
 function json(v){return ContentService.createTextOutput(JSON.stringify(v)).setMimeType(ContentService.MimeType.JSON)}
-function doGet(){return json({ok:true,service:'GCSE Physics profile service',version:2})}
+function doGet(){
+ const result={ok:false,service:'GCSE Physics profile service',version:2,databaseReady:false};
+ try{
+  const id=PropertiesService.getScriptProperties().getProperty('DB_ID');
+  if(id && SpreadsheetApp.openById(id).getSheetByName('Profiles')){
+   result.ok=true;result.databaseReady=true;
+  }
+ }catch(err){console.error('Profile health check failed.');}
+ return json(result);
+}
 function ensureAuthPepper(){
  const props=PropertiesService.getScriptProperties();
  if(!props.getProperty('AUTH_PEPPER'))props.setProperty('AUTH_PEPPER',Utilities.getUuid()+Utilities.getUuid());

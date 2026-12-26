@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "profile-backend/**"
+      - "profile-config.js"
       - ".github/workflows/deploy-profile-backend.yml"
   workflow_dispatch:
 
@@ -41,12 +42,32 @@ jobs:
           printf '%s' "$CLASP_CREDENTIALS" > "$HOME/.clasprc.json"
           printf '{"scriptId":"%s","rootDir":"profile-backend"}\n' "$GAS_SCRIPT_ID" > .clasp.json
 
+      - name: Validate web app target and manifest
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const manifest = JSON.parse(fs.readFileSync('profile-backend/appsscript.json','utf8'));
+          if (manifest.webapp?.access !== 'ANYONE_ANONYMOUS' || manifest.webapp?.executeAs !== 'USER_DEPLOYING') throw Error('Expected anonymous web app running as owner');
+          const config = fs.readFileSync('profile-config.js','utf8');
+          const matches = [...config.matchAll(/^window\.GCSE_PROFILE_API=['"]https:\/\/script\.google\.com\/macros\/s\/([A-Za-z0-9_-]+)\/exec['"];?\s*$/gm)];
+          if (matches.length !== 1) throw Error('Expected one active public Web App URL');
+          fs.appendFileSync(process.env.GITHUB_ENV, 'PROFILE_DEPLOYMENT_ID='+matches[0][1]+'\n');
+          NODE
       - name: Push Apps Script source
         run: clasp push --force
 
-      - name: Update existing web app deployment
-        env:
-          GAS_DEPLOYMENT_ID: ${{ secrets.GAS_DEPLOYMENT_ID }}
+      - name: Update configured web app deployment
+        run: clasp deploy --deploymentId "$PROFILE_DEPLOYMENT_ID" --description "GCSE Physics Web App $GITHUB_SHA"
+
+      - name: Verify anonymous web app and existing private database
         run: |
-          test -n "$GAS_DEPLOYMENT_ID" || (echo "Missing GAS_DEPLOYMENT_ID repository secret"; exit 1)
-          clasp deploy --deploymentId "$GAS_DEPLOYMENT_ID" --description "GitHub Actions $GITHUB_SHA"
+          url="https://script.google.com/macros/s/$PROFILE_DEPLOYMENT_ID/exec"
+          for attempt in $(seq 1 12); do
+            if curl --fail --silent --show-error --location --max-time 30 "$url" -o /tmp/profile-health.json && node -e 'const r=JSON.parse(require("fs").readFileSync("/tmp/profile-health.json","utf8")); if(r.ok!==true || r.version!==2 || r.service!=="GCSE Physics profile service" || r.databaseReady!==true) process.exit(1)'; then
+              echo "Anonymous web app responds and existing Profiles sheet is reachable."
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Profile endpoint verification failed; no spreadsheet created or reset."
+          exit 1
