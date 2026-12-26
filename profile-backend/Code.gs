@@ -38,7 +38,7 @@ function ensureAuthPepper(){
 }
 function authKey(key){return 'AUTH_'+key}
 function authRecord(key){const raw=PropertiesService.getScriptProperties().getProperty(authKey(key));return raw?JSON.parse(raw):{mode:'simple'}}
-function validPassword(p){return typeof p==='string'&&p.length>=10&&p.length<=128}
+function validPassword(p){return typeof p==='string'&&p.length>=6&&p.length<=128}
 function passwordHash(password,salt){
  const pepper=PropertiesService.getScriptProperties().getProperty('AUTH_PEPPER');
  const key=Utilities.newBlob(password+'|'+pepper).getBytes();
@@ -132,7 +132,7 @@ function doPost(e){
   const req=JSON.parse(raw),action=req.action;ensureAuthPepper();if(!['signup','enter','sync','upgrade'].includes(action))return json({ok:false,error:'Unknown request.'});
   const name=cleanName(req.name),props=PropertiesService.getScriptProperties(),id=props.getProperty('DB_ID');if(!id)return json({ok:false,error:'Profile service has not been set up.'});
   const auth=authRecord(name.key);
-   if(action==='signup'&&req.authMode==='private'&&!validPassword(req.password))return json({ok:false,error:'Use a password or passphrase of at least 10 characters.'});
+   if(action==='signup'&&req.authMode==='private'&&!validPassword(req.password))return json({ok:false,error:'Use a password or passphrase of at least 6 characters.'});
    let sessionToken='';
    if(action==='enter'&&auth.mode==='private'){
     const limit=checkLoginLimit(name.key);
@@ -157,7 +157,7 @@ function doPost(e){
    if(idx<0)return json({ok:false,error:'No profile with that name. Use Create profile first.',code:'NOT_FOUND'});
    if(action==='upgrade'){
     if(lockedAuth.mode==='private')return json({ok:false,error:'This profile is already password protected.'});
-    if(!validPassword(req.password))return json({ok:false,error:'Use a password or passphrase of at least 10 characters.'});
+    if(!validPassword(req.password))return json({ok:false,error:'Use a password or passphrase of at least 6 characters.'});
     const salt=Utilities.getUuid()+Utilities.getUuid(),token=issueSession(name.key);
     PropertiesService.getScriptProperties().setProperty(authKey(name.key),JSON.stringify({mode:'private',salt,hash:passwordHash(req.password,salt)}));
     return json({ok:true,name:name.label,key:name.key,version:Number(sheet.getRange(rowNum,5).getValue())||1,authMode:'private',token});

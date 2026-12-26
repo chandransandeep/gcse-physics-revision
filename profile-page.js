@@ -10,7 +10,7 @@
   const secure=!create||$('passwordModeSelect').value==='private';
   $('passwordEntry').hidden=!secure;$('profilePassword').required=create&&secure;
   $('passwordFieldLabel').textContent=create?'Create password':'Password (leave blank for simple profiles)';
-  $('passwordFieldHint').textContent=create?'Use at least 10 characters. A memorable passphrase is best.':'Required only for password-protected profiles.';
+  $('passwordFieldHint').textContent=create?'Use at least 6 characters. A longer, unique passphrase is safer.':'Required only for password-protected profiles.';
   $('profileMessage').textContent='';
  }
  $('enterMode').onclick=()=>change(false);$('createMode').onclick=()=>change(true);
