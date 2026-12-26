@@ -120,7 +120,7 @@ function doPost(e){
    if(action==='enter'&&auth.mode==='simple'&&req.password)return json({ok:false,error:'This is a username-only profile.'});
    const lock=LockService.getScriptLock();if(!lock.tryLock(10000))return json({ok:false,error:'Profile service is busy. Try again.'});
   try{
-   const sheet=SpreadsheetApp.openById(id).getSheetByName('Profiles'),last=sheet.getLastRow();
+   const sheet=SpreadsheetApp.openById(id).getSheetByName('Profiles'),lockedAuth=authRecord(name.key),last=sheet.getLastRow();
    const names=last>1?sheet.getRange(2,1,last-1,1).getValues().flat():[],idx=names.indexOf(name.key),rowNum=idx+2;
    if(action==='signup'){
     if(idx>=0)return json({ok:false,error:'That profile name already exists. Choose another name or use Enter profile.',code:'DUPLICATE'});
@@ -134,13 +134,13 @@ function doPost(e){
    }
    if(idx<0)return json({ok:false,error:'No profile with that name. Use Create profile first.',code:'NOT_FOUND'});
    if(action==='upgrade'){
-    if(auth.mode==='private')return json({ok:false,error:'This profile is already password protected.'});
+    if(lockedAuth.mode==='private')return json({ok:false,error:'This profile is already password protected.'});
     if(!validPassword(req.password))return json({ok:false,error:'Use a password or passphrase of at least 10 characters.'});
     const salt=Utilities.getUuid()+Utilities.getUuid(),token=issueSession(name.key);
     PropertiesService.getScriptProperties().setProperty(authKey(name.key),JSON.stringify({mode:'private',salt,hash:passwordHash(req.password,salt)}));
     return json({ok:true,name:name.label,key:name.key,version:Number(sheet.getRange(rowNum,5).getValue())||1,authMode:'private',token});
    }
-   if(action==='sync'&&!requireSession(req,name.key,auth))return json({ok:false,error:'Your secure session has expired. Enter your profile again.',code:'SESSION_EXPIRED'});
+   if(action==='sync'&&!requireSession(req,name.key,lockedAuth))return json({ok:false,error:'Your secure session has expired. Enter your profile again.',code:'SESSION_EXPIRED'});
    const row=sheet.getRange(rowNum,1,1,FIELD_COUNT).getValues()[0];let state=decode(row),version=Number(row[4])||1;
    if(action==='sync'){
     const changes=req.changes;if(!plain(changes))throw Error('Invalid changes.');
@@ -153,7 +153,7 @@ function doPost(e){
       sheet.getRange(rowNum,1,1,FIELD_COUNT).setValues([[...row.slice(0,8),...encode(state)]]);SpreadsheetApp.flush();
     }
    }
-   return json({ok:true,name:String(row[1]),key:name.key,version,state,authMode:auth.mode||'simple',token:sessionToken});
+   return json({ok:true,name:String(row[1]),key:name.key,version,state,authMode:lockedAuth.mode||'simple',token:sessionToken});
   }finally{lock.releaseLock()}
  }catch(err){console.error(String(err.message));return json({ok:false,error:'Could not process the profile request. Check the name and try again.'})}
 }
