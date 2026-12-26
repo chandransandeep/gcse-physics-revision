@@ -13,6 +13,7 @@ const ARRAY_KEYS = ['ocr-physics-activity-v1','ocr-physics-past-attempts-v1'];
 const FIELD_COUNT=25, CHUNK=38000, MAX_PROFILES=300;
 function setup(){
  const props=PropertiesService.getScriptProperties();
+ if(!props.getProperty('AUTH_PEPPER'))props.setProperty('AUTH_PEPPER',Utilities.getUuid()+Utilities.getUuid());
  if(props.getProperty('DB_ID')) return;
  const book=SpreadsheetApp.create('GCSE Physics Revision — Student Profiles');
  const sheet=book.getSheets()[0]; sheet.setName('Profiles');
@@ -110,10 +111,11 @@ function doPost(e){
   const name=cleanName(req.name),props=PropertiesService.getScriptProperties(),id=props.getProperty('DB_ID');if(!id)return json({ok:false,error:'Profile service has not been set up.'});
   const auth=authRecord(name.key);
    if(action==='signup'&&req.authMode==='private'&&!validPassword(req.password))return json({ok:false,error:'Use a password or passphrase of at least 10 characters.'});
+   let sessionToken='';
    if(action==='enter'&&auth.mode==='private'){
     const limit=checkLoginLimit(name.key);
     if(!validPassword(req.password)||passwordHash(req.password,auth.salt)!==auth.hash){limit.cache.put(limit.k,String(limit.n+1),900);return json({ok:false,error:'Incorrect username or password.',code:'AUTH_FAILED'});}
-    limit.cache.remove(limit.k);
+    limit.cache.remove(limit.k);sessionToken=issueSession(name.key);
    }
    if(action==='enter'&&auth.mode==='simple'&&req.password)return json({ok:false,error:'This is a username-only profile.'});
    const lock=LockService.getScriptLock();if(!lock.tryLock(10000))return json({ok:false,error:'Profile service is busy. Try again.'});
@@ -151,7 +153,7 @@ function doPost(e){
       sheet.getRange(rowNum,1,1,FIELD_COUNT).setValues([[...row.slice(0,8),...encode(state)]]);SpreadsheetApp.flush();
     }
    }
-   return json({ok:true,name:String(row[1]),key:name.key,version,state,authMode:auth.mode||'simple'});
+   return json({ok:true,name:String(row[1]),key:name.key,version,state,authMode:auth.mode||'simple',token:sessionToken});
   }finally{lock.releaseLock()}
  }catch(err){console.error(String(err.message));return json({ok:false,error:'Could not process the profile request. Check the name and try again.'})}
 }
