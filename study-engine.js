@@ -40,8 +40,8 @@
  })}
  // Targeted resets never remove study-plan or course settings.
  const resetKey='ocr-physics-reset-v1', milestoneKey='ocr-physics-milestones-v2', activityKey='ocr-physics-activity-v1';
- function write(k,v){localStorage.setItem(k,JSON.stringify(v))}
- function resetNotice(){localStorage.setItem(resetKey,String(Date.now())+'-'+Math.random())}
+ function write(k,v){revisionStorage.setItem(k,JSON.stringify(v))}
+ function resetNotice(){revisionStorage.setItem(resetKey,String(Date.now())+'-'+Math.random())}
  function clearMilestone(id){const m=obj(getStore(milestoneKey,{}));delete m[id];write(milestoneKey,m)}
  function clearEvents(id,types=null){const a=getStore(activityKey,[]);write(activityKey,Array.isArray(a)?a.filter(e=>e.id!==id||(types&&!types.includes(e.type))):[])}
  function resetTopic(id){
@@ -51,7 +51,7 @@
   for(const q of (window.PHYSICS_EXAM?.[id]||[]))delete exams[q.id];delete visits[id];
   write('ocr-physics-confidence-v1',c);write('ocr-physics-mastered-v1',m);write(K.visits,visits);write(K.recall,recall);write(K.exams,exams);
   const last=obj(getStore('ocr-physics-last-topic-v1',{}));for(const key of Object.keys(last)){if(last[key]===id)delete last[key]}write('ocr-physics-last-topic-v1',last);
-  if(resume()?.topicId===id)localStorage.removeItem(K.last);
+  if(resume()?.topicId===id)revisionStorage.removeItem(K.last);
   clearMilestone(id);clearEvents(id);confidence=c;mastered=m;resetNotice();return true;
  }
  function resetConfidence(id){
@@ -71,13 +71,13 @@
  function cardRecord(id){refresh();return !!mastered[id]||!!recall[id]}
  function resetProgress(scope){
   if(!['past','exam','all'].includes(scope))throw Error('Choose what to reset.');
-  if(scope==='past'||scope==='all'){localStorage.removeItem('ocr-physics-past-attempts-v1');localStorage.removeItem('ocr-physics-past-drafts-v1')}
+  if(scope==='past'||scope==='all'){revisionStorage.removeItem('ocr-physics-past-attempts-v1');revisionStorage.removeItem('ocr-physics-past-drafts-v1')}
   if(scope==='exam'||scope==='all'){
-   localStorage.removeItem(K.exams);localStorage.removeItem(milestoneKey);
+   revisionStorage.removeItem(K.exams);revisionStorage.removeItem(milestoneKey);
    if(scope==='exam'){const a=getStore(activityKey,[]);write(activityKey,Array.isArray(a)?a.filter(e=>!['exam','exam-ready'].includes(e.type)):[])}
   }
   if(scope==='all'){
-   for(const k of [K.visits,K.recall,K.last,'ocr-physics-confidence-v1','ocr-physics-mastered-v1','ocr-physics-last-topic-v1',activityKey,'ocr-waves-mastered-v1'])localStorage.removeItem(k);
+   for(const k of [K.visits,K.recall,K.last,'ocr-physics-confidence-v1','ocr-physics-mastered-v1','ocr-physics-last-topic-v1',activityKey,'ocr-waves-mastered-v1'])revisionStorage.removeItem(k);
    // Suppress legacy Waves migration after the deliberate reset.
    write('ocr-physics-wave-import-v1',true);confidence={};mastered={};
   }

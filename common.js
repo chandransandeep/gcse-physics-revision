@@ -1,10 +1,11 @@
+const revisionStorage=window.RevisionStorage||localStorage;
 const modules=window.PHYSICS;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const courses=[['all','Triple Science / all topics'],['higher','Combined Higher'],['foundation','Combined Foundation']];
 const courseNames=Object.fromEntries(courses);
-function getStore(k,f){try{let v=JSON.parse(localStorage.getItem(k));return v??f}catch{return f}}
-function setStore(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}
+function getStore(k,f){try{let v=JSON.parse(revisionStorage.getItem(k));return v??f}catch{return f}}
+function setStore(k,v){try{revisionStorage.setItem(k,JSON.stringify(v))}catch{}}
 let course=getStore('ocr-physics-course','all');if(!courseNames[course])course='all';
 let confidence=getStore('ocr-physics-confidence-v1',{});if(!confidence||typeof confidence!=='object')confidence={};
 let mastered=getStore('ocr-physics-mastered-v1',{});if(!mastered||typeof mastered!=='object')mastered={};
@@ -31,7 +32,7 @@ function recordRevisionEvent(id,type,wasReady){let events=getStore('ocr-physics-
 
 // Refresh other open revision tabs after an explicit reset, to prevent stale
 // in-memory marks from being written back. The resetting tab updates itself.
-function readResetMarker(){try{return localStorage.getItem('ocr-physics-reset-v1')}catch{return null}}
+function readResetMarker(){try{return revisionStorage.getItem('ocr-physics-reset-v1')}catch{return null}}
 const resetMarker=readResetMarker();
-window.addEventListener('storage',e=>{if(e.key==='ocr-physics-reset-v1')location.reload()});
+window.addEventListener('storage',e=>{if((window.ProfileSync?.logicalKey(e.key)||e.key)==='ocr-physics-reset-v1')location.reload()});
 window.addEventListener('pageshow',e=>{if(e.persisted&&readResetMarker()!==resetMarker)location.reload()});
