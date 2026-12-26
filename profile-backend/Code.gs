@@ -1,6 +1,6 @@
-/** GCSE Physics revision profile backend. Names are public identifiers, not authentication.
- * Stores pseudonymous revision progress only. Spreadsheet is never shared publicly.
- * Run setup once as the project owner before deploying.
+/** GCSE Physics profile backend. Supports username-only and password-protected profiles.
+ * Revision data stays in the private spreadsheet; password verifiers and the pepper stay in Script Properties.
+ * Run setup once as the project owner after updating this code, then deploy a new web-app version.
  */
 const KEYS = [
  'ocr-physics-confidence-v1','ocr-physics-mastered-v1','ocr-physics-visited-v2',
