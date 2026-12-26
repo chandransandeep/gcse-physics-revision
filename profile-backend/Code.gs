@@ -18,10 +18,34 @@ function setup(){
  const sheet=book.getSheets()[0]; sheet.setName('Profiles');
  sheet.getRange(1,1,1,FIELD_COUNT).setValues([['Profile key','Profile name','Created','Updated','Version','Flashcards mastered','Topic questions attempted','Past paper attempts',...Array.from({length:FIELD_COUNT-8},(_,i)=>'State '+(i+1))]]);
  sheet.setFrozenRows(1);sheet.getRange(1,1,1,FIELD_COUNT).setFontWeight('bold').setBackground('#10273f').setFontColor('#ffffff');sheet.setColumnWidths(1,8,150);
- props.setProperty('DB_ID',book.getId()); console.log('Private spreadsheet created: '+book.getUrl());
+ props.setProperty('DB_ID',book.getId()); if(!props.getProperty('AUTH_PEPPER'))props.setProperty('AUTH_PEPPER',Utilities.getUuid()+Utilities.getUuid()); console.log('Private spreadsheet created: '+book.getUrl());
 }
 function json(v){return ContentService.createTextOutput(JSON.stringify(v)).setMimeType(ContentService.MimeType.JSON)}
-function doGet(){return json({ok:true,service:'GCSE Physics profile service',version:1})}
+function doGet(){return json({ok:true,service:'GCSE Physics profile service',version:2})}
+function authKey(key){return 'AUTH_'+key}
+function authRecord(key){const raw=PropertiesService.getScriptProperties().getProperty(authKey(key));return raw?JSON.parse(raw):{mode:'simple'}}
+function validPassword(p){return typeof p==='string'&&p.length>=10&&p.length<=128}
+function passwordHash(password,salt){
+ const pepper=PropertiesService.getScriptProperties().getProperty('AUTH_PEPPER');
+ let bytes=Utilities.newBlob(salt+'|'+password+'|'+pepper).getBytes();
+ for(let i=0;i<12000;i++)bytes=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,bytes);
+ return bytes.map(b=>(b<0?b+256:b).toString(16).padStart(2,'0')).join('');
+}
+function issueSession(key){
+ const token=Utilities.getUuid()+Utilities.getUuid();
+ CacheService.getScriptCache().put('SESSION_'+token,key,21600);
+ return token;
+}
+function requireSession(req,key,auth){
+ if(auth.mode!=='private')return true;
+ const token=typeof req.token==='string'?req.token:'';
+ return !!token&&CacheService.getScriptCache().get('SESSION_'+token)===key;
+}
+function checkLoginLimit(key){
+ const cache=CacheService.getScriptCache(),k='LOGIN_FAIL_'+key,n=Number(cache.get(k)||0);
+ if(n>=8)throw Error('Too many attempts. Try again in 15 minutes.');
+ return {cache,k,n};
+}
 function cleanName(name){
  if(typeof name!=='string')throw Error('Enter a profile name.');
  const label=name.normalize('NFKC').trim().replace(/\s+/g,' ');
@@ -82,9 +106,17 @@ function patchValue(k,before,after,server){
 function doPost(e){
  try{
   const raw=e&&e.postData&&e.postData.contents||'';if(raw.length>1800000)return json({ok:false,error:'Progress request is too large.'});
-  const req=JSON.parse(raw),action=req.action;if(!['signup','enter','sync'].includes(action))return json({ok:false,error:'Unknown request.'});
+  const req=JSON.parse(raw),action=req.action;if(!['signup','enter','sync','upgrade'].includes(action))return json({ok:false,error:'Unknown request.'});
   const name=cleanName(req.name),props=PropertiesService.getScriptProperties(),id=props.getProperty('DB_ID');if(!id)return json({ok:false,error:'Profile service has not been set up.'});
-  const lock=LockService.getScriptLock();if(!lock.tryLock(10000))return json({ok:false,error:'Profile service is busy. Try again.'});
+  const auth=authRecord(name.key);
+   if(action==='signup'&&req.authMode==='private'&&!validPassword(req.password))return json({ok:false,error:'Use a password or passphrase of at least 10 characters.'});
+   if(action==='enter'&&auth.mode==='private'){
+    const limit=checkLoginLimit(name.key);
+    if(!validPassword(req.password)||passwordHash(req.password,auth.salt)!==auth.hash){limit.cache.put(limit.k,String(limit.n+1),900);return json({ok:false,error:'Incorrect username or password.',code:'AUTH_FAILED'});}
+    limit.cache.remove(limit.k);
+   }
+   if(action==='enter'&&auth.mode==='simple'&&req.password)return json({ok:false,error:'This is a username-only profile.'});
+   const lock=LockService.getScriptLock();if(!lock.tryLock(10000))return json({ok:false,error:'Profile service is busy. Try again.'});
   try{
    const sheet=SpreadsheetApp.openById(id).getSheetByName('Profiles'),last=sheet.getLastRow();
    const names=last>1?sheet.getRange(2,1,last-1,1).getValues().flat():[],idx=names.indexOf(name.key),rowNum=idx+2;
@@ -93,9 +125,20 @@ function doPost(e){
     if(names.length>=MAX_PROFILES)return json({ok:false,error:'Profile limit reached. Contact the site owner.'});
     const state=cleanState(req.state||{}),now=new Date().toISOString(),version=1;
     sheet.getRange(last+1,1,1,FIELD_COUNT).setValues([[name.key,name.label,now,now,version,count(state['ocr-physics-mastered-v1']),count(state['ocr-physics-exams-v2']),(state['ocr-physics-past-attempts-v1']||[]).length,...encode(state)]]);
-    SpreadsheetApp.flush();return json({ok:true,name:name.label,key:name.key,version,state});
+    let token='';
+    if(req.authMode==='private'){const salt=Utilities.getUuid()+Utilities.getUuid();PropertiesService.getScriptProperties().setProperty(authKey(name.key),JSON.stringify({mode:'private',salt,hash:passwordHash(req.password,salt)}));token=issueSession(name.key);}
+    else PropertiesService.getScriptProperties().setProperty(authKey(name.key),JSON.stringify({mode:'simple'}));
+    SpreadsheetApp.flush();return json({ok:true,name:name.label,key:name.key,version,state,authMode:req.authMode==='private'?'private':'simple',token});
    }
    if(idx<0)return json({ok:false,error:'No profile with that name. Use Create profile first.',code:'NOT_FOUND'});
+   if(action==='upgrade'){
+    if(auth.mode==='private')return json({ok:false,error:'This profile is already password protected.'});
+    if(!validPassword(req.password))return json({ok:false,error:'Use a password or passphrase of at least 10 characters.'});
+    const salt=Utilities.getUuid()+Utilities.getUuid(),token=issueSession(name.key);
+    PropertiesService.getScriptProperties().setProperty(authKey(name.key),JSON.stringify({mode:'private',salt,hash:passwordHash(req.password,salt)}));
+    return json({ok:true,name:name.label,key:name.key,version:Number(sheet.getRange(rowNum,5).getValue())||1,authMode:'private',token});
+   }
+   if(action==='sync'&&!requireSession(req,name.key,auth))return json({ok:false,error:'Your secure session has expired. Enter your profile again.',code:'SESSION_EXPIRED'});
    const row=sheet.getRange(rowNum,1,1,FIELD_COUNT).getValues()[0];let state=decode(row),version=Number(row[4])||1;
    if(action==='sync'){
     const changes=req.changes;if(!plain(changes))throw Error('Invalid changes.');
@@ -108,7 +151,7 @@ function doPost(e){
       sheet.getRange(rowNum,1,1,FIELD_COUNT).setValues([[...row.slice(0,8),...encode(state)]]);SpreadsheetApp.flush();
     }
    }
-   return json({ok:true,name:String(row[1]),key:name.key,version,state});
+   return json({ok:true,name:String(row[1]),key:name.key,version,state,authMode:auth.mode||'simple'});
   }finally{lock.releaseLock()}
  }catch(err){console.error(String(err.message));return json({ok:false,error:'Could not process the profile request. Check the name and try again.'})}
 }
