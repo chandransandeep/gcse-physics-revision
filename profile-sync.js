@@ -60,7 +60,7 @@
  }
  async function saveFor(name,key){
   const m=read(metaKey(key),{}),current=snap(key),changes=diff(m.base||{},current);
-  const r=await api({action:'sync',name,changes});
+  const r=await api({action:'sync',name,changes,token:active?.token||''});
   // The submitted local view is the baseline; the merged cloud state is staged
   // for safe application on the next page or explicit refresh.
   const latest=read(metaKey(key),{});
@@ -80,16 +80,22 @@
   }catch(err){setStatus('Saved on this device · sync pending');throw err}finally{flight=null}})();
   return flight;
  }
- async function start(name,signup,copyGuest){
+ async function start(name,signup,copyGuest,password='',authMode='simple'){
   name=cleanName(name);if(!validName(name))throw Error('Use 3–32 letters, numbers, spaces, hyphens or underscores.');
   if(active)await sync(false);
   const key=name.toLowerCase();
-  let r=await api(signup?{action:'signup',name,state:copyGuest?snap(null):{}}:{action:'enter',name});
+  let r=await api(signup?{action:'signup',name,state:copyGuest?snap(null):{},authMode,password}:{action:'enter',name,password});
   if(!signup&&hasPending(key))r=await saveFor(r.name,key);
   writeState(key,r.state);write(metaKey(key),{base:r.state,version:r.version,lastSync:Date.now()});
   write(prefix(key)+'ocr-physics-wave-import-v1',true);
   if(signup&&copyGuest){const raw=LS.getItem('ocr-physics-past-drafts-v1');if(raw!==null)LS.setItem(prefix(key)+'ocr-physics-past-drafts-v1',raw)}
-  write(ACTIVE,{key:r.key,name:r.name});LS.removeItem(GUEST);location.href='index.html';
+  write(ACTIVE,{key:r.key,name:r.name,token:r.token||'',authMode:r.authMode||'simple'});LS.removeItem(GUEST);location.href='index.html';
+ }
+ async function upgrade(password){
+  if(!active)throw Error('Enter your existing profile first.');
+  if(active.authMode==='private')throw Error('This profile is already password protected.');
+  const r=await api({action:'upgrade',name:active.name,password});
+  active={...active,token:r.token,authMode:'private'};write(ACTIVE,active);return r;
  }
  async function guest(){
   if(active){try{await sync(false)}catch(e){if(!confirm('Progress is saved on this device but not fully synced. Switch to guest mode anyway?'))return}}
@@ -103,7 +109,7 @@
   const link=document.createElement('a');link.href='profile.html';link.textContent=active?'Switch profile':'Create / enter profile';root.append(link);
   const hero=document.querySelector('.hero');hero?hero.after(root):document.body.prepend(root);
  }
- window.ProfileSync={active,start,guest,sync,storageKey,logicalKey,hasGuestProgress:()=>Object.keys(snap(null)).some(k=>k!=='ocr-physics-course'),onStatus:fn=>listeners.add(fn)};
+ window.ProfileSync={active,start,upgrade,guest,sync,storageKey,logicalKey,hasGuestProgress:()=>Object.keys(snap(null)).some(k=>k!=='ocr-physics-course'),onStatus:fn=>listeners.add(fn)};
  if(active){
    window.addEventListener('online',()=>sync().catch(()=>{}));
    window.addEventListener('pagehide',()=>{if(hasPending(active.key))sync().catch(()=>{})});
