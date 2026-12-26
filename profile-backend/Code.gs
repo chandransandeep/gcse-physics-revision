@@ -29,7 +29,7 @@ function validPassword(p){return typeof p==='string'&&p.length>=10&&p.length<=12
 function passwordHash(password,salt){
  const pepper=PropertiesService.getScriptProperties().getProperty('AUTH_PEPPER');
  const key=Utilities.newBlob(password+'|'+pepper).getBytes();
- const msg=Utilities.newBlob(salt+'\\x00\\x00\\x00\\x01').getBytes();
+ const msg=Utilities.newBlob(salt+'\x00\x00\x00\x01').getBytes();
  let u=Utilities.computeHmacSha256Signature(msg,key),out=u.map(x=>x);
  for(let i=1;i<12000;i++){
   u=Utilities.computeHmacSha256Signature(u,key);
