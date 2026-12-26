@@ -80,13 +80,13 @@ $('moduleBreakdown').addEventListener('click',e=>{
  const topic=b.dataset.resetTopic,card=b.dataset.resetCard,q=b.dataset.resetQuestion,rating=b.dataset.resetRating,studied=b.dataset.resetStudied;
  const module=b.closest('.module-track')?.dataset.module;
  const description=topic?'all saved progress for this subtopic (confidence, studied mark, flashcards and exam-question scores)':card?'this flashcard’s saved mastery and recall history':rating?'this subtopic’s confidence rating':studied?'this subtopic’s explicit studied mark (it may still show as studied if you have rated it or mastered a flashcard)':'all saved scores for this exam question';
- if(!confirm('Clear '+description+'? Other subtopics and past-paper results will be kept.'))return;
+ if(!confirm('Clear '+description+(window.ProfileSync?.active?' in your synced profile':' on this browser')+'? Other subtopics and past-paper results will be kept.'))return;
  try{if(topic)S.resetTopic(topic);else if(card)S.resetCard(card);else if(rating)S.resetConfidence(rating);else if(studied)S.resetStudied(studied);else S.resetExam(q);renderAll();const group=[...$('moduleBreakdown').querySelectorAll('.module-track')].find(x=>x.dataset.module===module);if(group)group.open=true;$('resetMessage').textContent='Selected item cleared.'}catch(err){alert('Could not reset: '+err.message)}
 });
 $('reset-progress').addEventListener('click',e=>{
  const b=e.target.closest('[data-reset-scope]');if(!b)return;const scope=b.dataset.resetScope;
  const desc={past:'all past-paper results and unfinished paper sessions',exam:'all topic exam-question scores',all:'ALL revision progress, including past papers, flashcards, topic marks and activity'}[scope];
- if(!confirm('Reset '+desc+' on this browser? Your course and study plan will be kept. This cannot be undone without a backup of completed results.'))return;
+ if(!confirm('Reset '+desc+(window.ProfileSync?.active?' in your synced profile (including other devices)':' on this browser')+'? Your course and study plan will be kept. This cannot be undone without a backup of completed results.'))return;
  try{S.resetProgress(scope);renderAll();$('resetMessage').textContent='Reset complete. Your study plan and course settings were kept.'}catch(err){$('resetMessage').textContent='Could not reset: '+err.message}
 });
 
