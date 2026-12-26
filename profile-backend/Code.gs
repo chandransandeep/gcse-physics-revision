@@ -23,6 +23,10 @@ function setup(){
 }
 function json(v){return ContentService.createTextOutput(JSON.stringify(v)).setMimeType(ContentService.MimeType.JSON)}
 function doGet(){return json({ok:true,service:'GCSE Physics profile service',version:2})}
+function ensureAuthPepper(){
+ const props=PropertiesService.getScriptProperties();
+ if(!props.getProperty('AUTH_PEPPER'))props.setProperty('AUTH_PEPPER',Utilities.getUuid()+Utilities.getUuid());
+}
 function authKey(key){return 'AUTH_'+key}
 function authRecord(key){const raw=PropertiesService.getScriptProperties().getProperty(authKey(key));return raw?JSON.parse(raw):{mode:'simple'}}
 function validPassword(p){return typeof p==='string'&&p.length>=10&&p.length<=128}
@@ -116,7 +120,7 @@ function patchValue(k,before,after,server){
 function doPost(e){
  try{
   const raw=e&&e.postData&&e.postData.contents||'';if(raw.length>1800000)return json({ok:false,error:'Progress request is too large.'});
-  const req=JSON.parse(raw),action=req.action;if(!['signup','enter','sync','upgrade'].includes(action))return json({ok:false,error:'Unknown request.'});
+  const req=JSON.parse(raw),action=req.action;ensureAuthPepper();if(!['signup','enter','sync','upgrade'].includes(action))return json({ok:false,error:'Unknown request.'});
   const name=cleanName(req.name),props=PropertiesService.getScriptProperties(),id=props.getProperty('DB_ID');if(!id)return json({ok:false,error:'Profile service has not been set up.'});
   const auth=authRecord(name.key);
    if(action==='signup'&&req.authMode==='private'&&!validPassword(req.password))return json({ok:false,error:'Use a password or passphrase of at least 10 characters.'});
