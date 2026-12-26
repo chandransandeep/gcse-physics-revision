@@ -58,9 +58,9 @@
     const data=await r.json();if(!data.ok)throw Error(data.error||'Profile request failed.');return data;
    }catch(e){if(e.name==='AbortError'||e instanceof TypeError||e instanceof SyntaxError)throw Error('Could not reach Google Sheets. Your local progress is safe. Try again.');throw e}finally{clearTimeout(timeout)}
  }
- async function saveFor(name,key){
+ async function saveFor(name,key,sessionToken=active?.token||''){
   const m=read(metaKey(key),{}),current=snap(key),changes=diff(m.base||{},current);
-  const r=await api({action:'sync',name,changes,token:active?.token||''});
+  const r=await api({action:'sync',name,changes,token:sessionToken});
   // The submitted local view is the baseline; the merged cloud state is staged
   // for safe application on the next page or explicit refresh.
   const latest=read(metaKey(key),{});
@@ -85,7 +85,7 @@
   if(active)await sync(false);
   const key=name.toLowerCase();
   let r=await api(signup?{action:'signup',name,state:copyGuest?snap(null):{},authMode,password}:{action:'enter',name,password});
-  if(!signup&&hasPending(key))r=await saveFor(r.name,key);
+  if(!signup&&hasPending(key))r=await saveFor(r.name,key,r.token||'');
   writeState(key,r.state);write(metaKey(key),{base:r.state,version:r.version,lastSync:Date.now()});
   write(prefix(key)+'ocr-physics-wave-import-v1',true);
   if(signup&&copyGuest){const raw=LS.getItem('ocr-physics-past-drafts-v1');if(raw!==null)LS.setItem(prefix(key)+'ocr-physics-past-drafts-v1',raw)}
