@@ -28,9 +28,18 @@ function authRecord(key){const raw=PropertiesService.getScriptProperties().getPr
 function validPassword(p){return typeof p==='string'&&p.length>=10&&p.length<=128}
 function passwordHash(password,salt){
  const pepper=PropertiesService.getScriptProperties().getProperty('AUTH_PEPPER');
- let bytes=Utilities.newBlob(salt+'|'+password+'|'+pepper).getBytes();
- for(let i=0;i<12000;i++)bytes=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,bytes);
- return bytes.map(b=>(b<0?b+256:b).toString(16).padStart(2,'0')).join('');
+ const key=Utilities.newBlob(password+'|'+pepper).getBytes();
+ const msg=Utilities.newBlob(salt+'\\x00\\x00\\x00\\x01').getBytes();
+ let u=Utilities.computeHmacSha256Signature(msg,key),out=u.map(x=>x);
+ for(let i=1;i<12000;i++){
+  u=Utilities.computeHmacSha256Signature(u,key);
+  for(let j=0;j<out.length;j++)out[j]^=u[j];
+ }
+ return out.map(b=>(b<0?b+256:b).toString(16).padStart(2,'0')).join('');
+}
+function constantTimeEqual(a,b){
+ if(typeof a!=='string'||typeof b!=='string'||a.length!==b.length)return false;
+ let diff=0;for(let i=0;i<a.length;i++)diff|=a.charCodeAt(i)^b.charCodeAt(i);return diff===0;
 }
 function issueSession(key){
  const token=Utilities.getUuid()+Utilities.getUuid();
@@ -114,7 +123,7 @@ function doPost(e){
    let sessionToken='';
    if(action==='enter'&&auth.mode==='private'){
     const limit=checkLoginLimit(name.key);
-    if(!validPassword(req.password)||passwordHash(req.password,auth.salt)!==auth.hash){limit.cache.put(limit.k,String(limit.n+1),900);return json({ok:false,error:'Incorrect username or password.',code:'AUTH_FAILED'});}
+    if(!validPassword(req.password)||!constantTimeEqual(passwordHash(req.password,auth.salt),auth.hash)){limit.cache.put(limit.k,String(limit.n+1),900);return json({ok:false,error:'Incorrect username or password.',code:'AUTH_FAILED'});}
     limit.cache.remove(limit.k);sessionToken=issueSession(name.key);
    }
    if(action==='enter'&&auth.mode==='simple'&&req.password)return json({ok:false,error:'This is a username-only profile.'});
